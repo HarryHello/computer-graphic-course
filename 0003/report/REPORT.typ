@@ -20,7 +20,9 @@
   align(center, ca), align(center, cb),
 )
 
-= 开发环境与流程
+= 作业要求与实验流程
+
+基础任务（80%）要求实现摄像机射线生成、球体求交、抗锯齿、三类材质和景深，渲染随机球体场景，并比较启用 BVH 前后的耗时。提升任务（20%）涉及运动模糊、纹理、光源、实例变换、参与介质和综合场景。报告需展示渲染结果，说明实现中的问题及处理方法。
 
 本实验在搭载 Apple Silicon 的 Mac 上完成，使用 Apple Clang 21 编译 C++17 代码，并用 CMake 管理构建。窗口与事件循环沿用课程提供的 SDL2 框架，向量运算直接使用框架自带的 `vec3`，纹理读入和 PNG 导出则调用仓库已有的 `stb_image` 与 `stb_image_write`。
 
@@ -172,46 +174,3 @@ BVH 为每个物体维护轴对齐包围盒（AABB），其中运动球的包围
 - Peter Shirley，_Ray Tracing in One Weekend_，2020-12-07 版，第 4–13 章。
 - Peter Shirley，_Ray Tracing: The Next Week_，3.2.3 版（2020-12-07），第 2–10 章。
 - 中山大学计算机图形学课程，_Assignment 3: Ray Tracing_ 与配套代码框架。
-
-#pagebreak()
-= 提交包结构与运行
-
-提交包以解压目录为根，报告、源码、头文件与运行时纹理按如下目录组织：
-
-```text
-.
-├── REPORT.pdf
-├── LICENSE.txt
-├── src/
-├── include/
-│   ├── RayTracer/
-│   ├── stb_image.h
-│   └── stb_image_write.h
-└── assets/
-    └── uv-map.ppm
-```
-
-`src/` 下包含程序入口、窗口、渲染器、场景、纹理和 PNG 输出共六个 C++ 源文件；`include/RayTracer/` 存放对应头文件，两个 stb 头文件用于图像读写；`assets/uv-map.ppm` 为运行时加载的测试纹理，`LICENSE.txt` 为课程框架许可证。
-
-编译需要支持 C++17 的编译器和 SDL2 开发库。在包含 `src/`、`include/` 和 `assets/` 的解压目录下运行以下命令即可编译并测试（macOS 与 Linux 通用，通过 `sdl2-config` 获取编译和链接参数）：
-
-```sh
-c++ -O3 -std=c++17 -Iinclude/RayTracer -Iinclude \
-  $(sdl2-config --cflags) src/*.cpp \
-  $(sdl2-config --libs) -pthread -o CGAssignment3
-./CGAssignment3 --scene image --width 640 --samples 128 \
-  --depth 40 --threads 8 --seed 2026 --output image.png
-```
-
-程序运行时会从当前工作目录下的 `assets/` 读取纹理，上面的命令会把图像纹理场景渲染到 `image.png`。直接运行 `./CGAssignment3` 不带参数时，会在窗口中实时渲染并展示第一册的最终球体场景，按 Esc 或关闭窗口即可退出。
-
-复现 BVH 计时对比时，每轮按先后轮换执行下面两条命令，共跑三轮，记录终端输出的渲染时间和两个 PNG 的 SHA-256 校验值，最后对比两组时间的中位数并核对校验和即可。
-
-```sh
-./CGAssignment3 --scene random --width 320 --height 180 \
-  --samples 16 --depth 40 --threads 8 --seed 2026 \
-  --output bvh.png
-./CGAssignment3 --scene random --width 320 --height 180 \
-  --samples 16 --depth 40 --threads 8 --seed 2026 \
-  --no-bvh --output list.png
-```
