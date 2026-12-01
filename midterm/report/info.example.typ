@@ -1,12 +1,17 @@
-// 占位信息。复制为 info.typ 并填写，再将 REPORT.typ 中的导入路径改为 info.typ。
+// 本地填写时将本文件复制为 info.typ，每位成员对应一条记录。
+#let member(name, stdid: "待填写", role: "待填写", contribution: "待填写", reflection: [待填写个人阅读收获。]) = (
+  name: name, stdid: stdid, role: role, contribution: contribution, reflection: reflection,
+)
+
 #let info = (
-  authors: "第 X 组 · 成员姓名",
+  group: "第 X 组",
   date: "2026 年",
   members: (
-    (name: "成员一", stdid: "待填写", role: "待填写", contribution: "待填写"),
-    (name: "成员二", stdid: "待填写", role: "待填写", contribution: "待填写"),
-    (name: "成员三", stdid: "待填写", role: "待填写", contribution: "待填写"),
-    (name: "成员四", stdid: "待填写", role: "待填写", contribution: "待填写"),
-    (name: "成员五", stdid: "待填写", role: "待填写", contribution: "待填写"),
+    member("成员一", contribution: "≈16.67%"),
+    member("成员二", contribution: "≈16.67%"),
+    member("成员三", contribution: "≈16.67%"),
+    member("成员四", contribution: "≈16.67%"),
+    member("成员五", contribution: "≈16.67%"),
+    member("成员六", contribution: "≈16.67%"),
   ),
 )

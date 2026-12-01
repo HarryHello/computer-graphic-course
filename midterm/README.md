@@ -21,13 +21,19 @@
 
 ## 报告模板
 
-[report/REPORT.typ](report/REPORT.typ) 是论文式单栏报告骨架，[report/template.typ](report/template.typ) 定义排版和成员分工表。示例使用占位信息，可直接预览：
+[report/REPORT.typ](report/REPORT.typ) 使用 [report/template.typ](report/template.typ) 排版。默认读取六位匿名成员的示例，可在仓库根目录编译预览。
 
 ```sh
-typst compile midterm/report/REPORT.typ midterm/report/REPORT.pdf
+typst compile midterm/report/REPORT.typ midterm/report/REPORT.example.pdf
 ```
 
-填写真实信息前，将 `report/info.example.typ` 复制为 `report/info.typ`，填写成员姓名、学号、负责部分和贡献度，再把 `REPORT.typ` 第二行的导入路径改为 `info.typ`。`info.typ` 已被忽略，避免成员信息进入版本库。按小组人数增删成员条目，贡献度由小组协商填写。正文中的提示文字和成员阅读收获也需要替换。
+首次制作正式版时，将 `report/info.example.typ` 复制为 `report/info.typ`。在本地文件中填写每位成员的姓名、学号、负责部分、贡献度和阅读收获。首页署名、分工表和阅读收获标题按同一份名单生成。若需在首页显示组号，填写 `group`；留空则只显示成员姓名。
+
+```sh
+typst compile --input private=true midterm/report/REPORT.typ midterm/report/REPORT.pdf
+```
+
+成员原稿放在 `midterm/temp/`。该目录、本地成员文件 `midterm/report/info.typ` 和编译生成的 PDF 均由 Git 忽略。
 
 ## 实验方向
 

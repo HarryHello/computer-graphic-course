@@ -1,11 +1,18 @@
 #import "template.typ": paper, member-table
-#import "info.example.typ": info
+#let info = if sys.inputs.at("private", default: "false") == "true" {
+  import "info.typ": info
+  info
+} else {
+  import "info.example.typ": info
+  info
+}
+#let names = info.members.map(member => member.name).join("、")
 
 #show: paper.with(
   title: "Dynamic 3D Gaussians",
   subtitle: "基于持续动态视图合成的三维场景表示与追踪",
   course: "计算机图形学 · 期中论文阅读报告",
-  authors: info.authors,
+  authors: (info.group, names).filter(part => part != "").join(" · "),
   date: info.date,
   summary: [
     Dynamic 3D Gaussians 将场景表示为一组随时间移动和旋转的三维高斯，通过可微渲染拟合同步多相机视频，并以局部运动约束保持跨帧对应。本文梳理其场景表示、逐帧优化与追踪方法，分析 PanopticSports 上的新视角合成、点追踪和消融结果。小组使用作者公开的 Juggle 预训练模型，导出了多个帧和视角的彩色图、深度图与前景高斯中心轨迹。定性对照显示，渲染能呈现不同视角下的人物和抛球动作，近景中的面部和衣物细节仍较模糊。本文进一步讨论多相机采集、首帧可见性和真值轨迹数量对方法与评估的限制。
@@ -192,10 +199,13 @@ Dynamic 3D Gaussians 通过逐帧优化高斯位置与旋转，并施加局部�
 
 = 小组分工与贡献
 
-*待小组填写。* 请在本地成员信息文件中填写姓名、学号、负责部分和贡献度。
-
 #member-table(info.members)
 
+#pagebreak(weak: true)
 = 成员阅读收获
 
-*待各成员分别填写。* 请结合各自负责的论文阅读、算法理解或实验工作，描述具体收获与仍需理解的问题。
+#for member in info.members {
+  heading(level: 2, numbering: none, member.name)
+  member.reflection
+  parbreak()
+}
