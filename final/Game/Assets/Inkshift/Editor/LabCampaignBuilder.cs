@@ -14,8 +14,10 @@ using Object = UnityEngine.Object;
 public static class LabCampaignBuilder
 {
     const string Art = "Assets/Inkshift/Art/Lab";
+    const string FirstMarksArt = Art + "/First Marks";
     const string SceneDir = "Assets/Inkshift/Scenes/";
     const float Pit = -11.8f;
+    const float FirstMarksPit = -4.8f;
     static readonly string[] Scenes = { "FirstMarks", "Slipstream", "QuarterTurn", "Cloudline" };
     static readonly Dictionary<string, Material> materials = new();
     static readonly Dictionary<string, Mesh> deckMeshes = new();
@@ -62,6 +64,7 @@ public static class LabCampaignBuilder
             throw new InvalidOperationException("Missing title scene.");
 
         MakeMaterials();
+        if (stages.Contains(0)) MakeFirstMarksMaterials();
         arrow = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Inkshift/Art/Route arrow.asset");
         if (!arrow) throw new InvalidOperationException("The route arrow mesh has not been imported.");
         puddle = MakePuddleMesh();
@@ -94,14 +97,14 @@ public static class LabCampaignBuilder
         guideIndex = platformCount = checkpointCount = 0;
         route.Clear();
         float far = index == 3 ? 88f : index == 1 ? 81f : 75f;
-        float centreX = new[] { 5f, 2f, -1.5f, 1f }[index];
-        float halfWidth = new[] { 15f, 18f, 22f, 19.5f }[index];
-        BuildRoom(lab, camera.transform, centreX, halfWidth, -10f, far, index);
+        float centreX = new[] { 6.5f, 2f, -1.5f, 1f }[index];
+        float halfWidth = new[] { 13f, 18f, 22f, 19.5f }[index];
+        BuildRoom(lab, camera.transform, centreX, halfWidth, -10f, far, index, firstMarks: index == 0);
         var start = Group("Start", markers, index == 1 ? V(-9, 0, 0) : V(0, 0, 0));
         var properties = new SerializedObject(flow);
         properties.FindProperty("startPoint").objectReferenceValue = start;
         properties.FindProperty("startAsBall").boolValue = false;
-        properties.FindProperty("deathHeight").floatValue = -9f;
+        properties.FindProperty("deathHeight").floatValue = index == 0 ? FirstMarksPit + .55f : -9f;
         properties.ApplyModifiedPropertiesWithoutUndo();
         BindShutterAudio(flow.GetComponent<FeedbackAudio>());
         switch (index)
@@ -154,28 +157,33 @@ public static class LabCampaignBuilder
 
     static void FirstMarks()
     {
-        Deck("Arrival", 0, 0, 0, 6.4f, 8);
-        Barrier("Arrival paint wall", -3.05f, 0, 0, .25f, 2.5f, 6);
+        static void PanelDeck(string name, float x, float z, float width, float length)
+            => Deck(name, x, 0, z, width, length, panelled: true);
+
+        PanelDeck("Arrival", 0, 0, 6.4f, 8);
+        var practiceWall = Wall("Arrival paint wall", course, V(-3.05f, 1.25f, 0), Vector3.right,
+            6, 2.5f, materials["Frame"], thickness: .25f);
+        PanelWall(practiceWall);
         Way(0, 0, 0, 0, false, 0, "roll forward");
-        Deck("Measuring beam", 0, 0, 8, 1.65f, 8); Way(0, 0, 10, 0, false, 0, "one-metre cube steps");
-        Deck("Measuring station", 0, 0, 15, 6, 6); Checkpoint(0, 0, 15, 0, 1, "Line up the two jumps ahead.");
+        PanelDeck("Measuring beam", 0, 8, 1.65f, 8); Way(0, 0, 10, 0, false, 0, "one-metre cube steps");
+        PanelDeck("Measuring station", 0, 15, 6, 6); Checkpoint(0, 0, 15, 0, 1, "Line up the two jumps ahead.", lit: true);
         Arrow(0, 0, 16.6f, 0, false); Way(0, 0, 16, 0, false, 0, "align for stepping stones");
-        Deck("Stone A", 0, 0, 21, 3.2f, 3); Way(0, 0, 21, 0, false, 1, "jump");
-        Deck("Stone B", 2, 0, 25.4f, 3.2f, 3); Way(2, 0, 25.4f, 0, false, 2, "jump and steer right");
-        Deck("Brake station", 3, 0, 30, 6, 6); Checkpoint(3, 0, 30, 1, 2, "Turn right for the narrow bridge.");
+        PanelDeck("Stone A", 0, 21, 3.2f, 3); Way(0, 0, 21, 0, false, 1, "jump");
+        PanelDeck("Stone B", 2, 25.4f, 3.2f, 3); Way(2, 0, 25.4f, 0, false, 2, "jump and steer right");
+        PanelDeck("Brake station", 3, 30, 6, 6); Checkpoint(3, 0, 30, 1, 2, "Turn right for the narrow bridge.", lit: true);
         Arrow(4.5f, 0, 30, 1, false); Way(4, 0, 30, 1, false, 0, "turn east");
-        Deck("East beam", 8.5f, 0, 30, 5, 1.8f); Way(8.5f, 0, 30, 1, false, 0, "cross beam");
-        Deck("East turn", 14, 0, 30, 6, 6); Arrow(14, 0, 31.5f, 0, false); Way(14, 0, 31, 0, false, 0, "turn north");
-        Deck("North stone A", 14, 0, 35.8f, 3.4f, 3); Way(14, 0, 35.8f, 0, false, 1, "jump");
-        Deck("North stone B", 14, 0, 40.5f, 3.4f, 3.2f); Way(14, 0, 40.5f, 0, false, 1, "jump");
-        Deck("West turn", 14, 0, 45.5f, 6, 7); Arrow(12.4f, 0, 45.5f, 3, false); Way(13, 0, 45.5f, 3, false, 0, "turn west");
-        Deck("West beam", 8.5f, 0, 45.5f, 5, 1.8f); Way(8.5f, 0, 45.5f, 3, false, 0, "brake on beam");
-        Deck("Final rest", 3, 0, 45.5f, 6, 6); Checkpoint(3, 0, 45.5f, 0, 3, "The exit is past two more jumps.");
+        PanelDeck("East beam", 8.5f, 30, 5, 1.8f); Way(8.5f, 0, 30, 1, false, 0, "cross beam");
+        PanelDeck("East turn", 14, 30, 6, 6); Arrow(14, 0, 31.5f, 0, false); Way(14, 0, 31, 0, false, 0, "turn north");
+        PanelDeck("North stone A", 14, 35.8f, 3.4f, 3); Way(14, 0, 35.8f, 0, false, 1, "jump");
+        PanelDeck("North stone B", 14, 40.5f, 3.4f, 3.2f); Way(14, 0, 40.5f, 0, false, 1, "jump");
+        PanelDeck("West turn", 14, 45.5f, 6, 7); Arrow(12.4f, 0, 45.5f, 3, false); Way(13, 0, 45.5f, 3, false, 0, "turn west");
+        PanelDeck("West beam", 8.5f, 45.5f, 5, 1.8f); Way(8.5f, 0, 45.5f, 3, false, 0, "brake on beam");
+        PanelDeck("Final rest", 3, 45.5f, 6, 6); Checkpoint(3, 0, 45.5f, 0, 3, "The exit is past two more jumps.", lit: true);
         Arrow(3, 0, 47, 0, false); Way(3, 0, 47, 0, false, 0, "face final stones");
-        Deck("Final stone A", 3, 0, 52, 3.4f, 3); Way(3, 0, 52, 0, false, 2, "double jump if needed");
-        Deck("Final stone B", 3, 0, 56.6f, 3.4f, 3); Way(3, 0, 56.6f, 0, false, 1, "jump");
-        Deck("Exit corridor", 3, 0, 63, 5.2f, 10); Arrow(3, 0, 60.5f, 0, false);
-        Way(3, 0, 61, 0, false, 1, "enter corridor"); Exit(3, 0, 65.5f, 0);
+        PanelDeck("Final stone A", 3, 52, 3.4f, 3); Way(3, 0, 52, 0, false, 2, "double jump if needed");
+        PanelDeck("Final stone B", 3, 56.6f, 3.4f, 3); Way(3, 0, 56.6f, 0, false, 1, "jump");
+        PanelDeck("Exit corridor", 3, 63, 5.2f, 10); Arrow(3, 0, 60.5f, 0, false);
+        Way(3, 0, 61, 0, false, 1, "enter corridor"); Exit(3, 0, 65.5f, 0, panelled: true);
     }
 
     static void Slipstream()
@@ -266,12 +274,21 @@ public static class LabCampaignBuilder
         Deck("Exit corridor", -11.5f, 2.1f, 77.2f, 5.2f, 9.6f); Way(-11.5f, 2.1f, 76, 0, false, 1, "enter corridor"); Exit(-11.5f, 2.1f, 79.5f, 0);
     }
 
-    static void Deck(string name, float x, float top, float z, float width, float length)
+    static void Deck(string name, float x, float top, float z, float width, float length, bool panelled = false)
     {
         platformCount++;
-        var deck = Block(name, course, V(x, top - .24f, z), V(width, .48f, length), materials["Deck"], true);
+        float thickness = panelled ? .42f : .48f;
+        float trayTop = panelled ? top - .05f : top;
+        var deck = Block(name, course, V(x, trayTop - thickness * .5f, z), V(width, thickness, length), materials["Deck"], true);
         deck.GetComponent<MeshFilter>().sharedMesh = BeveledDeck(width, length);
-        deck.GetComponent<MeshRenderer>().sharedMaterials = new[] { materials["Deck"], materials["Steel"] };
+        deck.GetComponent<MeshRenderer>().sharedMaterials = new[] { materials[panelled ? "Frame" : "Deck"], materials["Steel"] };
+        if (panelled)
+        {
+            var collider = deck.GetComponent<BoxCollider>();
+            collider.center = V(0, (top - .24f - deck.transform.localPosition.y) / thickness, 0);
+            collider.size = V(1, .48f / thickness, 1);
+            PlaceDeckPlates(deck.transform, top, width, length);
+        }
         // Restrained edge lights keep narrow surfaces legible against the dark service pit.
         if (width < 2.5f && length >= 4f)
             foreach (int side in new[] { -1, 1 })
@@ -288,7 +305,7 @@ public static class LabCampaignBuilder
                 foreach (int end in new[] { -1, 1 })
                     Block("Edge light", course, V(x + side * (width * .5f - .18f), top + .012f, z + end * near),
                         V(.07f, .012f, .55f), materials["Cyan"], false);
-            if (platformCount % 3 != 0)
+            if (!panelled && platformCount % 3 != 0)
                 Pool(course, V(x + width * .22f, top + .004f, z - length * .18f),
                     V(Math.Min(width * .21f, 1.1f), 1, Math.Min(length * .16f, 1.5f)), platformCount * 71);
         }
@@ -300,9 +317,10 @@ public static class LabCampaignBuilder
                     V(width * .82f / 2.8f, 1.04f, 1));
             if (platformCount % 2 == 0)
             {
-                float pierHeight = top - .68f - Pit;
+                float serviceFloor = panelled ? FirstMarksPit : Pit;
+                float pierHeight = top - .68f - serviceFloor;
                 if (pierHeight > 1)
-                    Block("Support pier", course, V(x, Pit + pierHeight * .5f, z),
+                    Block("Support pier", course, V(x, serviceFloor + pierHeight * .5f, z),
                         V(.35f, pierHeight, .42f), materials["Frame"], false);
             }
         }
@@ -325,7 +343,7 @@ public static class LabCampaignBuilder
         }
     }
 
-    static void Checkpoint(float x, float y, float z, int heading, int order, string message)
+    static void Checkpoint(float x, float y, float z, int heading, int order, string message, bool lit = false)
     {
         checkpointCount++;
         var ring = Cylinder("Checkpoint ring", markers, V(x, y + .022f, z), V(1.8f, .022f, 1.8f), materials["Amber"]);
@@ -350,9 +368,11 @@ public static class LabCampaignBuilder
         s.FindProperty("activeMaterial").objectReferenceValue = materials["Checkpoint"];
         s.FindProperty("message").stringValue = message;
         s.ApplyModifiedPropertiesWithoutUndo();
+        if (lit)
+            Spot(markers, V(x, y + 3.8f, z - .9f), V(x, y, z + .5f), new Color(1, .71f, .35f), 11, 8, 63);
     }
 
-    static void Exit(float x, float y, float z, int heading, bool arrivesBall = false)
+    static void Exit(float x, float y, float z, int heading, bool arrivesBall = false, bool panelled = false)
     {
         var root = Group("Finish door", markers, V(x, y, z));
         root.rotation = Quaternion.Euler(0, heading * 90, 0);
@@ -369,12 +389,21 @@ public static class LabCampaignBuilder
             for (int j = 0; j < 4; j++)
                 Block("Caution mark", root, V(side * 1.87f, .52f + j * .72f, -.29f),
                     V(.4f, .13f, .025f), materials["Amber"], false);
-        var shutter = Block("Moving shutter", root, V(0, 1.65f, 0), V(3.26f, 3.3f, .18f), materials["Steel"], true);
-        for (int i = 0; i < 9; i++)
+        var shutter = Block("Moving shutter", root, V(0, 1.65f, 0), V(3.26f, 3.3f, .18f), materials[panelled ? "Frame" : "Steel"], true);
+        if (panelled)
         {
-            var slat = Block("Shutter seam", shutter.transform, Vector3.zero, Vector3.one, materials["Frame"], false);
-            slat.transform.localPosition = V(0, -.46f + i * .112f, -.52f);
-            slat.transform.localScale = V(1, .012f, .12f);
+            var slats = FirstMarksModule("Shutter Slats", shutter.transform, V(0, 0, -.55f), V(1, 1, 1 / .18f));
+            slats.localRotation = Quaternion.Euler(0, 180, 0);
+            Spot(root, V(0, 3.44f, -.75f), V(0, .8f, .1f), new Color(1, .69f, .32f), 15, 7, 83);
+        }
+        else
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                var slat = Block("Shutter seam", shutter.transform, Vector3.zero, Vector3.one, materials["Frame"], false);
+                slat.transform.localPosition = V(0, -.46f + i * .112f, -.52f);
+                slat.transform.localScale = V(1, .012f, .12f);
+            }
         }
         var staging = Group("Staging point", root, V(0, 0, -1.55f));
         var inside = Group("Interior point", root, V(0, 0, 2.4f));
@@ -421,35 +450,54 @@ public static class LabCampaignBuilder
         s.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void BuildRoom(Transform lab, Transform camera, float centreX, float halfWidth, float near, float far, int style)
+    static void BuildRoom(Transform lab, Transform camera, float centreX, float halfWidth, float near, float far, int style,
+        bool firstMarks = false)
     {
         float mid = (near + far) * .5f, length = far - near;
-        float ceiling = 13.4f, height = ceiling - Pit, middleY = (ceiling + Pit) * .5f;
-        var west = Wall("West wall", lab, V(centreX - halfWidth, middleY, mid), Vector3.right, length, height, materials["Side" + style]);
-        var east = Wall("East wall", lab, V(centreX + halfWidth, middleY, mid), Vector3.left, length, height, materials["Side" + style]);
-        var entry = Wall("Entry wall", lab, V(centreX, middleY, near), Vector3.forward, halfWidth * 2, height, materials["End" + style]);
-        var back = Wall("Far wall", lab, V(centreX, middleY, far), Vector3.back, halfWidth * 2, height, materials["End" + style]);
+        float floor = firstMarks ? FirstMarksPit : Pit;
+        float ceiling = firstMarks ? 9.4f : 13.4f;
+        float height = ceiling - floor, middleY = (ceiling + floor) * .5f;
+        var sideFinish = materials[firstMarks ? "Frame" : "Side" + style];
+        var endFinish = materials[firstMarks ? "Frame" : "End" + style];
+        var west = Wall("West wall", lab, V(centreX - halfWidth, middleY, mid), Vector3.right, length, height, sideFinish);
+        var east = Wall("East wall", lab, V(centreX + halfWidth, middleY, mid), Vector3.left, length, height, sideFinish);
+        var entry = Wall("Entry wall", lab, V(centreX, middleY, near), Vector3.forward, halfWidth * 2, height, endFinish);
+        var back = Wall("Far wall", lab, V(centreX, middleY, far), Vector3.back, halfWidth * 2, height, endFinish);
         var roof = Wall("Ceiling", lab, V(centreX, ceiling, mid), Vector3.down, halfWidth * 2, length, materials["Frame"]);
-        var ceilingRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-        roof.rotation = ceilingRotation;
+        if (firstMarks) roof.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        const float partitionEnd = 20f;
+        var sides = new List<Transform> { west, east, entry, back };
+        Transform partition = null;
+        if (firstMarks)
+        {
+            partition = Wall("Training bay wall", lab, V(6.5f, middleY, (near + partitionEnd) * .5f),
+                Vector3.left, partitionEnd - near, height, sideFinish, collider: false);
+            sides.Add(partition);
+        }
         var cutaway = lab.gameObject.AddComponent<LabWalls>();
         var s = new SerializedObject(cutaway);
         s.FindProperty("viewingCamera").objectReferenceValue = camera;
-        var walls = s.FindProperty("walls"); walls.arraySize = 5;
-        Transform[] sides = { west, east, entry, back, roof };
-        for (int i = 0; i < sides.Length; i++) walls.GetArrayElementAtIndex(i).objectReferenceValue = sides[i];
+        var walls = s.FindProperty("walls"); walls.arraySize = sides.Count + 1;
+        for (int i = 0; i < sides.Count; i++) walls.GetArrayElementAtIndex(i).objectReferenceValue = sides[i];
+        walls.GetArrayElementAtIndex(sides.Count).objectReferenceValue = roof;
         s.ApplyModifiedPropertiesWithoutUndo();
 
         var lights = Group("Practical lights", lab, Vector3.zero);
-        foreach (var wall in new[] { west, east, entry, back })
+        foreach (var wall in sides)
         {
             float w = wall.localScale.x;
+            if (firstMarks)
+            {
+                PanelWall(wall);
+                WallBlock(wall, "Wall stiffener", V(0, 2.65f - middleY, .32f), V(w, .13f, .21f), materials["Steel"]);
+                continue;
+            }
             int bay = 0;
             for (float at = -w * .5f + 2.6f; at <= w * .5f - 2.6f; at += 5.2f, bay++)
             {
                 // The wall box supplies the collider and weathered backing; these are the authored modular fronts.
-                foreach (float floor in new[] { -4f, 0f, 4f })
-                    WallModule("WallBay", wall, V(at, floor - middleY, -.10f));
+                foreach (float baseY in new[] { -4f, 0f, 4f })
+                    WallModule("WallBay", wall, V(at, baseY - middleY, -.10f));
                 if (bay % 2 == 0)
                     WallModule("UpperTruss", wall, V(at, 8.2f - middleY, .075f));
                 if (bay % 4 == 1)
@@ -459,50 +507,130 @@ public static class LabCampaignBuilder
         }
         // Fixtures are spaced by section, with the associated lights remaining on during a cutaway.
         int lightIndex = 0;
-        for (float z = near + 10; z < far - 3; z += 16, lightIndex++)
+        for (float z = near + 10; z < far - 3; z += firstMarks ? 9.5f : 16, lightIndex++)
         {
-            foreach (var wall in new[] { west, east })
+            var right = partition && z < partitionEnd ? partition : east;
+            foreach (var wall in new[] { west, right })
             {
-                Vector3 point = new Vector3(wall.position.x, 4.7f, z);
+                Vector3 point = new Vector3(wall.position.x, firstMarks ? 4.05f : 4.7f, z);
                 Vector3 local = Quaternion.Inverse(wall.rotation) * (point - wall.position);
-                WallModule("WallFixture", wall, V(local.x, local.y, .23f));
-                Spot(lights, point + wall.forward * .5f, point + wall.forward * 13f + Vector3.down * 6f,
-                    new Color(.68f, .86f, 1f), 24, 25, 90);
+                if (firstMarks)
+                {
+                    FirstMarksModule("Wall Lamp", wall, Divide(V(local.x, local.y, .29f), wall.localScale),
+                        Divide(V(1.15f, 1.06f, 1), wall.localScale));
+                    Spot(lights, point + wall.forward * .79f, point + wall.forward * .31f + Vector3.down * 3.2f,
+                        new Color(.78f, .88f, 1f), 38, 15, 78);
+                }
+                else
+                {
+                    WallModule("WallFixture", wall, V(local.x, local.y, .23f));
+                    Spot(lights, point + wall.forward * .5f, point + wall.forward * 13f + Vector3.down * 6f,
+                        new Color(.68f, .86f, 1f), 24, 25, 90);
+                }
             }
-            Spot(lights, V(centreX, 10.8f, z + 3), V(centreX, 0, z + 4),
-                style == 1 ? new Color(.77f, .9f, 1f) : new Color(.88f, .93f, 1f), 24, 22, 82, lightIndex % 2 == 0);
+            float keyX = firstMarks && z < partitionEnd ? 0 : centreX;
+            Spot(lights, V(keyX, ceiling - 2.6f, z + 3), V(keyX, 0, z + 4),
+                style == 1 ? new Color(.77f, .9f, 1f) : new Color(.88f, .93f, 1f),
+                firstMarks ? 37 : 24, 22, 82, lightIndex % 2 == 0);
         }
-        Block("Service floor", lab, V(centreX, Pit - .15f, mid), V(halfWidth * 2, .3f, length), materials["Pit"], false);
+        if (firstMarks)
+        {
+            // Limit each slab's bounds so URP can select its nearby wall lights.
+            int rows = Mathf.CeilToInt(length / 8);
+            float slabWidth = halfWidth * 2 / 3, slabLength = length / rows;
+            for (int row = 0; row < rows; row++)
+            for (int column = -1; column <= 1; column++)
+                Block("Wet service tiles", lab, V(centreX + slabWidth * column, floor - .15f, near + (row + .5f) * slabLength),
+                    V(slabWidth, .3f, slabLength), materials["First Marks floor"], false);
+        }
+        else
+        {
+            Block("Service floor", lab, V(centreX, floor - .15f, mid), V(halfWidth * 2, .3f, length), materials["Pit"], false);
+        }
         for (int i = 0; i < Math.Max(3, Mathf.FloorToInt(length / 8)); i++)
         {
             float z = near + 6 + i * 8.2f;
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = centreX + side * (halfWidth * (.49f + .11f * ((i + style) % 3)));
-                Pool(lab, V(x, Pit + .004f, z), V(2.8f + i % 2, 1, 3.8f + (i % 3)), i * 57 + side * 11);
-                if (i % 3 == 0) Module("DrainGrille", lab, V(x + side * 1.8f, Pit + .035f, z + 2), Quaternion.identity, Vector3.one);
+                if (!firstMarks)
+                    Pool(lab, V(x, floor + .004f, z), V(2.8f + i % 2, 1, 3.8f + (i % 3)), i * 57 + side * 11);
+                if (i % 3 == 0)
+                    Module("DrainGrille", lab, V(x + side * 1.8f, floor + .035f, z + 2), Quaternion.identity, Vector3.one);
             }
         }
         var sun = Group("Soft skylight", lab, Vector3.zero).gameObject.AddComponent<Light>();
-        sun.type = LightType.Directional; sun.transform.rotation = Quaternion.Euler(50, -35, 0);
-        sun.color = new Color(.69f, .82f, .92f); sun.intensity = .32f; sun.shadows = LightShadows.None;
+        sun.type = LightType.Directional;
+        sun.transform.rotation = firstMarks ? Quaternion.Euler(76, -38, 0) : Quaternion.Euler(50, -35, 0);
+        sun.color = firstMarks ? new Color(.85f, .91f, 1f) : new Color(.69f, .82f, .92f);
+        sun.intensity = firstMarks ? .56f : .32f;
+        sun.shadows = firstMarks ? LightShadows.Soft : LightShadows.None;
         RenderSettings.skybox = null;
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(.19f, .24f, .27f);
+        RenderSettings.ambientLight = firstMarks ? new Color(.23f, .26f, .30f) : new Color(.19f, .24f, .27f);
         RenderSettings.fog = false;
         var reflection = Group("Room reflection", lab, V(centreX, 1, mid)).gameObject.AddComponent<ReflectionProbe>();
         reflection.mode = ReflectionProbeMode.Custom;
         reflection.customBakedTexture = AssetDatabase.LoadAssetAtPath<Cubemap>(Art + "/Room reflection.exr");
         reflection.size = V(halfWidth * 2 + 4, height, length + 4); reflection.boxProjection = true;
+        if (firstMarks)
+        {
+            var nearReflection = Group("Training bay reflection", lab, V(0, -2.5f, 8.5f)).gameObject.AddComponent<ReflectionProbe>();
+            nearReflection.mode = ReflectionProbeMode.Custom;
+            nearReflection.customBakedTexture = AssetDatabase.LoadAssetAtPath<Cubemap>(FirstMarksArt + "/Training bay reflection.exr");
+            nearReflection.size = V(13, height, 31);
+            nearReflection.center = Vector3.up * (middleY - nearReflection.transform.position.y);
+            nearReflection.boxProjection = true;
+            nearReflection.importance = 1;
+            nearReflection.intensity = 1.2f;
+            nearReflection.resolution = 128;
+            nearReflection.farClipPlane = 42f;
+            nearReflection.renderDynamicObjects = true;
+        }
         var volume = Group("Lab grade", lab, Vector3.zero).gameObject.AddComponent<Volume>();
         volume.isGlobal = true; volume.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Art + "/Lab grade.asset");
     }
 
-    static Transform Wall(string name, Transform parent, Vector3 position, Vector3 inward, float width, float height, Material material)
+    static Transform Wall(string name, Transform parent, Vector3 position, Vector3 inward, float width, float height,
+        Material material, float thickness = .34f, bool collider = true)
     {
-        var wall = Block(name, parent, position, V(width, height, .34f), material, true).transform;
+        var wall = Block(name, parent, position, V(width, height, thickness), material, collider).transform;
         wall.rotation = Quaternion.LookRotation(inward, inward == Vector3.down ? Vector3.forward : Vector3.up);
         return wall;
+    }
+
+    static void PanelWall(Transform wall)
+    {
+        // Recess the backing while keeping the collision and paint planes in place.
+        const float recess = .10f;
+        wall.position -= wall.forward * recess;
+        Vector3 size = wall.localScale;
+        if (wall.TryGetComponent<BoxCollider>(out var collider))
+            collider.center += Vector3.forward * (recess / size.z);
+        int columns = Mathf.CeilToInt(size.x / 5.2f), rows = Mathf.CeilToInt(size.y / 4);
+        float bayWidth = size.x / columns, bayHeight = size.y / rows;
+        Vector3 scale = Divide(V(bayWidth / 5.2f, bayHeight / 4, 1), size);
+        for (int row = 0; row < rows; row++)
+        for (int column = 0; column < columns; column++)
+        {
+            Vector3 centre = V((column + .5f) * bayWidth - size.x * .5f, row * bayHeight - size.y * .5f, size.z * .5f + .003f);
+            FirstMarksModule("Panel Bay", wall, Divide(centre, size), scale);
+        }
+    }
+
+    static void PlaceDeckPlates(Transform deck, float top, float width, float length)
+    {
+        const float seam = .038f;
+        int columns = Mathf.CeilToInt(width / 2.6f), rows = Mathf.CeilToInt(length / 2.6f);
+        float plateWidth = width / columns, plateLength = length / rows;
+        Vector3 scale = Divide(V(plateWidth - seam, 1, plateLength - seam), deck.localScale);
+        for (int row = 0; row < rows; row++)
+        for (int column = 0; column < columns; column++)
+        {
+            Vector3 centre = V((column + .5f) * plateWidth - width * .5f, top - deck.localPosition.y,
+                (row + .5f) * plateLength - length * .5f);
+            FirstMarksModule("Deck Plate", deck, Divide(centre, deck.localScale), scale);
+        }
     }
 
     static void WallBlock(Transform wall, string name, Vector3 position, Vector3 size, Material material)
@@ -582,9 +710,79 @@ public static class LabCampaignBuilder
         foreach (var pair in materials) if (!pair.Value) throw new InvalidOperationException("Missing material " + pair.Key);
     }
 
-    static Material Lit(string name, Color color, float smoothness, float metallic, Texture texture, Vector2 tiling, bool alphaSmoothness)
+    static void MakeFirstMarksMaterials()
     {
-        string path = Art + "/Materials/" + name + ".mat";
+        const string folder = FirstMarksArt + "/Materials";
+        var wall = FirstMarksSurface("Blue-grey wall plates", "wall", new Color(1.24f, 1.27f, 1.31f), Vector2.one, .56f);
+        materials["First Marks floor"] = FirstMarksSurface("Wet service tiles", "floor", new Color(1.18f, 1.25f, 1.30f), V2(2, 2), .65f);
+        var wear = AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/Textures/Weathered Panel.png");
+        var deck = Lit("Brushed deck plates", new Color(.94f, .98f, 1f), .56f, .38f, wear, Vector2.one, false, folder);
+        deck.SetTexture("_BaseMap", wear);
+        deck.SetColor("_BaseColor", new Color(.94f, .98f, 1f));
+        EditorUtility.SetDirty(deck);
+        var shutter = Lit("Shutter steel", new Color(.29f, .33f, .37f), .67f, .65f, null, Vector2.one, false, folder);
+        var lamp = Lit("Frosted wall lamp", new Color(.64f, .80f, .91f), .31f, 0, null, Vector2.one, false, folder);
+        lamp.SetColor("_EmissionColor", new Color(.69f, .85f, 1f) * 5.4f);
+        lamp.EnableKeyword("_EMISSION");
+        EditorUtility.SetDirty(lamp);
+        RemapFirstMarksModel("Panel Bay", ("NavyWall", wall), ("Steel", materials["Steel"]), ("DarkSteel", materials["Frame"]));
+        RemapFirstMarksModel("Deck Plate", ("WornDeck", deck), ("Steel", materials["Steel"]));
+        RemapFirstMarksModel("Wall Lamp", ("DarkSteel", materials["Frame"]), ("ColdLamp", lamp));
+        RemapFirstMarksModel("Shutter Slats", ("Shutter", shutter));
+    }
+
+    static Material FirstMarksSurface(string name, string textureSet, Color tint, Vector2 tiling, float normalStrength)
+    {
+        Texture2D ReadMap(string suffix, TextureImporterType type, bool srgb)
+        {
+            string path = FirstMarksArt + "/Textures/" + textureSet + "_" + suffix + ".png";
+            if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
+                throw new InvalidOperationException("Missing texture " + path);
+            if (importer.textureType != type || importer.sRGBTexture != srgb || importer.wrapMode != TextureWrapMode.Repeat)
+            {
+                importer.textureType = type;
+                importer.sRGBTexture = srgb;
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        var baseMap = ReadMap("base", TextureImporterType.Default, true);
+        var normal = ReadMap("normal", TextureImporterType.NormalMap, false);
+        var packed = ReadMap("metallic_smoothness", TextureImporterType.Default, false);
+        var surface = Lit(name, tint, .93f, 0, baseMap, tiling, false, FirstMarksArt + "/Materials");
+        surface.SetColor("_BaseColor", tint);
+        surface.SetTexture("_BumpMap", normal);
+        surface.SetFloat("_BumpScale", normalStrength);
+        surface.SetTexture("_MetallicGlossMap", packed);
+        surface.EnableKeyword("_NORMALMAP");
+        surface.EnableKeyword("_METALLICSPECGLOSSMAP");
+        EditorUtility.SetDirty(surface);
+        return surface;
+    }
+
+    static void RemapFirstMarksModel(string name, params (string Slot, Material Finish)[] materials)
+    {
+        string path = FirstMarksArt + "/Models/" + name + ".fbx";
+        if (AssetImporter.GetAtPath(path) is not ModelImporter importer)
+            throw new InvalidOperationException("Missing model " + path);
+        var current = importer.GetExternalObjectMap();
+        bool changed = false;
+        foreach (var (slot, finish) in materials)
+        {
+            var source = new AssetImporter.SourceAssetIdentifier(typeof(Material), slot);
+            if (current.TryGetValue(source, out var material) && material == finish) continue;
+            importer.AddRemap(source, finish);
+            changed = true;
+        }
+        if (changed) importer.SaveAndReimport();
+    }
+
+    static Material Lit(string name, Color color, float smoothness, float metallic, Texture texture, Vector2 tiling,
+        bool alphaSmoothness, string folder = Art + "/Materials")
+    {
+        string path = folder + "/" + name + ".mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material) return material;
         var shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -713,6 +911,16 @@ public static class LabCampaignBuilder
         var obj = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
         obj.transform.localPosition = at; obj.transform.localRotation = rotation; obj.transform.localScale = scale;
         return obj;
+    }
+
+    static Transform FirstMarksModule(string name, Transform parent, Vector3 position, Vector3 scale)
+    {
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(FirstMarksArt + "/Models/" + name + ".fbx");
+        if (!model) throw new InvalidOperationException("Missing First Marks module " + name);
+        var obj = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
+        obj.transform.localPosition = position;
+        obj.transform.localScale = scale;
+        return obj.transform;
     }
 
     static Transform Group(string name, Transform parent, Vector3 at)

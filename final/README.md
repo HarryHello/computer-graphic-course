@@ -35,6 +35,8 @@
 
 细化模型时按米编辑，以各集合的 `export origin` 为模块原点。导出时应用修改器、合并模块网格，保留原模型名以及材质槽的名称和顺序，使用 `-Z Forward`、`Y Up`。墙板宽 5.2 米、高 4 米，前表面朝 Blender 的 `-Y`。将导出的 FBX 替换到原路径，保留 Unity 生成的 `.meta` 文件。Unity 导入后按槽名核对预制件的材质，再打开使用该模块的场景检查拼缝、灯具和 Q / E 转向时的视野。
 
+First Marks 使用独立的样板模块。Unity 将墙板、踏板和壁灯布置在现有路线周围，卷帘片跟随出口门帘抬升。踏板和可涂墙仍使用盒状碰撞体。墙板与地砖的底色、法线和光滑度贴图由 URP 读取，入口舱使用独立的反射探针。[样板 Blender 源文件](art/InkshiftFirstMarksBay.blend) · [模块导出脚本](art/export_first_marks_modules.py) · [First Marks 游戏资产](Game/Assets/Inkshift/Art/Lab/First%20Marks/)
+
 ## 题目要求
 
 使用 OpenGL 或 Unity3D，结合建模工具，实现一个完整的游戏或动画。两种开发方式均需包含：
