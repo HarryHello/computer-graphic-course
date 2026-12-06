@@ -147,6 +147,14 @@ namespace Inkshift
 
         public void MoveThroughExit(Vector3 floorPosition, Vector3 direction, float steps)
         {
+            Grounded = Physics.Raycast(floorPosition + Vector3.up * .24f, Vector3.down, out var support,
+                .48f, surfaces, QueryTriggerInteraction.Ignore) && support.normal.y >= .65f;
+            GroundSurface = Grounded ? support.collider : null;
+            if (Grounded)
+            {
+                GroundPoint = support.point;
+                GroundNormal = support.normal;
+            }
             Vector3 travel = floorPosition + Vector3.up * Radius - transform.position;
             Vector3 horizontal = Planar(direction).normalized;
             if (horizontal != Vector3.zero)
@@ -313,6 +321,7 @@ namespace Inkshift
         Vector3 DriveBall(Vector3 velocity, Vector3 input, float dt)
         {
             Vector3 normal = GroundNormal;
+            Collider support = GroundSurface;
             if (input.sqrMagnitude > 0f &&
                 Physics.Raycast(body.position + input * 0.33f + Vector3.up * 0.14f, Vector3.down,
                     out RaycastHit ahead, 0.76f, surfaces, QueryTriggerInteraction.Ignore) &&
@@ -321,12 +330,14 @@ namespace Inkshift
             {
                 // Anticipate an uphill seam before the sphere pushes into it horizontally.
                 normal = ahead.normal;
+                support = ahead.collider;
             }
 
+            float speed = support.TryGetComponent<LaunchRamp>(out _) ? LaunchRamp.BallSpeed : ballSpeed;
             Vector3 tangent = Vector3.ProjectOnPlane(velocity, normal);
             if (input.sqrMagnitude > 0f)
             {
-                Vector3 desired = Vector3.ProjectOnPlane(input, normal).normalized * ballSpeed;
+                Vector3 desired = Vector3.ProjectOnPlane(input, normal).normalized * speed;
                 float acceleration = Vector3.Dot(tangent, desired) < 0f ? ballAcceleration * 1.45f : ballAcceleration;
                 tangent = Vector3.MoveTowards(tangent, desired, acceleration * dt);
             }
@@ -336,7 +347,7 @@ namespace Inkshift
             }
 
             tangent += Vector3.ProjectOnPlane(Vector3.down * 16f, normal) * dt;
-            return Vector3.ClampMagnitude(tangent, ballSpeed + 0.9f) - normal * GroundStick;
+            return Vector3.ClampMagnitude(tangent, speed + 0.9f) - normal * GroundStick;
         }
 
         Vector3 DriveCube(Quaternion heading, Vector3 input, float dt)

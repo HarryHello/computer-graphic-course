@@ -7,13 +7,17 @@ namespace Inkshift
     {
         [SerializeField] Transform viewingCamera;
         [SerializeField] Transform[] walls;
+        [SerializeField] BoxCollider divider;
+        [SerializeField] Transform viewTarget;
         [SerializeField, Min(0f)] float cutawayMargin = 0.65f;
 
         Renderer[][] renderers;
         bool[][] originallyEnabled;
+        Renderer[] dividerRenderers;
 
         void Awake()
         {
+            if (divider) dividerRenderers = divider.GetComponentsInChildren<Renderer>(true);
             renderers = new Renderer[walls.Length][];
             originallyEnabled = new bool[walls.Length][];
             for (int i = 0; i < walls.Length; i++)
@@ -35,6 +39,14 @@ namespace Inkshift
                 bool visible = distanceInside > cutawayMargin;
                 for (int j = 0; j < renderers[i].Length; j++)
                     renderers[i][j].enabled = visible && originallyEnabled[i][j];
+            }
+            if (divider && viewTarget)
+            {
+                Vector3 toTarget = viewTarget.position - cameraPosition;
+                bool occluded = divider.bounds.Contains(cameraPosition) ||
+                    divider.Raycast(new Ray(cameraPosition, toTarget.normalized), out _, toTarget.magnitude);
+                foreach (var renderer in dividerRenderers)
+                    renderer.enabled = !occluded;
             }
         }
     }

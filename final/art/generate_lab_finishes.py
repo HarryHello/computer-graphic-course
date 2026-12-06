@@ -14,19 +14,19 @@ def smooth(t):
     t = max(0.0, min(1.0, t))
     return t * t * t * (t * (t * 6 - 15) + 10)
 
-def noise(cx, cy, seed):
+def noise(cx, cy, seed, size=N):
     """Periodic quintic value noise with independently scaled axes."""
     rng = random.Random(seed)
     grid = [[rng.random() for _ in range(cx)] for _ in range(cy)]
     out = []
-    for y in range(N):
-        fy = y * cy / N
+    for y in range(size):
+        fy = y * cy / size
         y0 = int(fy)
         y1 = (y0 + 1) % cy
         ty = smooth(fy - y0)
         row = []
-        for x in range(N):
-            fx = x * cx / N
+        for x in range(size):
+            fx = x * cx / size
             x0 = int(fx)
             x1 = (x0 + 1) % cx
             tx = smooth(fx - x0)
@@ -41,17 +41,18 @@ def chunk(kind, data):
 
 def write_png(path, channels, rows):
     raw = b"".join(b"\0" + bytes(row) for row in rows)
-    header = struct.pack(">IIBBBBB", N, N, 8, 2 if channels == 3 else 6, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", len(rows[0]) // channels, len(rows), 8, 2 if channels == 3 else 6, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 def save_set(out, name, base, height, metallic, smoothness, strength):
-    normal = [bytearray() for _ in range(N)]
-    packed = [bytearray() for _ in range(N)]
-    for y in range(N):
-        up, down = height[(y - 1) % N], height[(y + 1) % N]
-        for x in range(N):
-            dx = (height[y][(x + 1) % N] - height[y][(x - 1) % N]) * strength
+    size = len(height)
+    normal = [bytearray() for _ in range(size)]
+    packed = [bytearray() for _ in range(size)]
+    for y in range(size):
+        up, down = height[(y - 1) % size], height[(y + 1) % size]
+        for x in range(size):
+            dx = (height[y][(x + 1) % size] - height[y][(x - 1) % size]) * strength
             dy = (down[x] - up[x]) * strength  # image Y is down; encoded green is OpenGL +Y
             inv = 1.0 / math.sqrt(dx * dx + dy * dy + 1.0)
             normal[y].extend((int(127.5 - 127.5 * dx * inv), int(127.5 + 127.5 * dy * inv), int(127.5 + 127.5 * inv)))
@@ -97,28 +98,37 @@ def make_shutter(out):
     save_set(out, "shutter", base, height, metal, smooth_map, 1.2)
 
 def make_tile(out):
-    cloud, broad = noise(5, 5, 31), noise(2, 2, 32)
-    factors = ((1.00, .92), (1.07, .97))
+    size, count = 1024, 16
+    tile_size = size // count
+    cloud, broad = noise(7, 8, 31, size), noise(3, 3, 32, size)
+    rng = random.Random(33)
+    factors = [[rng.uniform(.96, 1.04) for _ in range(count)] for _ in range(count)]
     base, height, metal, smooth_map = [], [], [], []
-    for y in range(N):
+    coat = []
+    for y in range(size):
         rows = ([], [], [], [])
-        for x in range(N):
-            dx, dy = x % 256, y % 256
-            edge = min(dx, 256 - dx, dy, 256 - dy)
-            tile = smooth((edge - 4) / 12)
-            grout = smooth((edge - 2) / 5)
-            wet = cloud[y][x]
-            tone = factors[y // 256][x // 256] * (.78 + .18 * wet)
+        coat_row = bytearray()
+        for x in range(size):
+            dx, dy = x % tile_size, y % tile_size
+            edge = min(dx, tile_size - dx, dy, tile_size - dy)
+            tile = smooth((edge - 1) / 4)
+            grout = smooth(edge / 2.5)
+            pooled = .27 * cloud[y][x] + .73 * broad[y][x]
+            wet = smooth((pooled - .26) / .32)
+            tone = factors[y // tile_size][x // tile_size] * (1.02 - .17 * wet)
             ceramic = (60 * tone, 70 * tone, 82 * tone)
             rows[0].append(tuple(int(32 + (c - 32) * grout) for c in ceramic))
-            rows[1].append(tile + .10 * wet + .04 * broad[y][x])
-            rows[2].append(0.0)
-            rows[3].append(.12 + grout * (.52 + .16 * wet + .05 * (broad[y][x] - .5)))
+            rows[1].append(.62 * tile + .09 * cloud[y][x] + .05 * broad[y][x])
+            rows[2].append(.07 * wet * grout)
+            rows[3].append(.10 + grout * (.35 + .49 * wet))
+            coat_row.extend((int(255 * grout * wet), int(255 * (.83 + .15 * wet)), 0))
         base.append(rows[0])
         height.append(rows[1])
         metal.append(rows[2])
         smooth_map.append(rows[3])
+        coat.append(coat_row)
     save_set(out, "tile", base, height, metal, smooth_map, .8)
+    write_png(os.path.join(out, "tile_coat.png"), 3, coat)
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
