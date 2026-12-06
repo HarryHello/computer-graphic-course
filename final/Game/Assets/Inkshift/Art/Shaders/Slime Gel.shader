@@ -8,6 +8,7 @@ Shader "Inkshift/Slime Gel"
         _Refraction("Refraction strength", Range(0, 0.045)) = 0.024
         _PigmentDensity("Pigment density", Range(0, 1)) = 0
         _RoomReflection("Room reflection", Range(0, 1)) = 0
+        _Dissolve("Dissolve", Range(0, 1)) = 0
     }
 
     SubShader
@@ -46,6 +47,7 @@ Shader "Inkshift/Slime Gel"
             float _Refraction;
             float _PigmentDensity;
             float _RoomReflection;
+            float _Dissolve;
             CBUFFER_END
 
             struct Attributes
@@ -61,6 +63,7 @@ Shader "Inkshift/Slime Gel"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                float3 positionOS : TEXCOORD3;
             };
 
             Varyings Vertex(Attributes input)
@@ -70,6 +73,7 @@ Shader "Inkshift/Slime Gel"
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = input.uv;
+                output.positionOS = input.positionOS;
                 return output;
             }
 
@@ -105,6 +109,9 @@ Shader "Inkshift/Slime Gel"
                 }
                 color += _Tint.rgb * diffuse * 0.17 + specular * 0.54;
                 float opacity = saturate(lerp(0.50, 0.68, _PigmentDensity) + 0.13 * fresnel);
+                float grain = 0.5 + 0.34 * sin(input.positionOS.x * 18.0 + input.positionOS.y * 7.0) *
+                    sin(input.positionOS.z * 21.0 - input.positionOS.y * 12.0);
+                opacity *= (1.0 - _Dissolve) * smoothstep(-0.1, 0.1, grain + 0.64 - _Dissolve);
                 return half4(max(color, 0.0), opacity);
             }
             ENDHLSL

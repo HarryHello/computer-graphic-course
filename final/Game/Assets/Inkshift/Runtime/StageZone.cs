@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Inkshift
 {
-    public enum ZoneKind { Hint, Checkpoint, Finish }
+    public enum ZoneKind { Hint, Checkpoint, Finish, ServiceFloor }
 
     [RequireComponent(typeof(BoxCollider))]
     public sealed class StageZone : MonoBehaviour
@@ -28,6 +28,13 @@ namespace Inkshift
         void OnTriggerEnter(Collider other)
         {
             if (other.TryGetComponent(out ShapeMotor motor))
+                flow.EnterZone(this, motor);
+        }
+
+        void OnCollisionEnter(Collision collision)
+        {
+            if (kind == ZoneKind.ServiceFloor && collision.rigidbody &&
+                collision.rigidbody.TryGetComponent(out ShapeMotor motor))
                 flow.EnterZone(this, motor);
         }
 

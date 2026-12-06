@@ -8,7 +8,7 @@ namespace Inkshift
     public sealed class GameHud : MonoBehaviour
     {
         static readonly string[] Headings = { "N", "E", "S", "W" };
-        static readonly string[] JumpPips = { "○  ○", "●  ○", "●  ●" };
+        static readonly string[] JumpPips = { "□  □", "▪  □", "▪  ▪" };
 
         VisualElement root;
         GameFlow flow;

@@ -79,9 +79,16 @@ namespace Inkshift
             Vector3 lead = target.Velocity;
             lead.y = 0f;
             float speed = lead.magnitude;
-            focus = Vector3.SmoothDamp(focus, target.transform.position + Vector3.ClampMagnitude(lead * 0.12f, 1.45f),
-                ref focusVelocity, 0.13f, Mathf.Infinity, dt);
-            lens.fieldOfView = Mathf.Lerp(lens.fieldOfView, fieldOfView + Mathf.Clamp01(speed / 12f) * 5f, 1f - Mathf.Exp(-5f * dt));
+            Vector3 desiredFocus = target.transform.position + Vector3.ClampMagnitude(lead * 0.12f, 1.45f);
+            // Stop following tiny rigidbody contact corrections after settling on a platform.
+            if (target.Grounded && speed < .023f && (desiredFocus - focus).sqrMagnitude < .000025f)
+                focusVelocity = Vector3.zero;
+            else
+                focus = Vector3.SmoothDamp(focus, desiredFocus, ref focusVelocity, 0.13f, Mathf.Infinity, dt);
+            float desiredFov = fieldOfView + Mathf.Clamp01(speed / 12f) * 5f;
+            lens.fieldOfView = Mathf.Abs(lens.fieldOfView - desiredFov) < .015f
+                ? desiredFov
+                : Mathf.Lerp(lens.fieldOfView, desiredFov, 1f - Mathf.Exp(-5f * dt));
             PositionCamera();
         }
 

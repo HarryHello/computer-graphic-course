@@ -23,6 +23,7 @@ namespace Inkshift
         const float BufferTime = 0.14f;
         const float GroundStick = 1.4f;
         const float CubeCornerRadius = 0.14f;
+        const float WallSkin = 0.004f;
 
         Rigidbody body;
         Vector2 move;
@@ -36,13 +37,17 @@ namespace Inkshift
         float inputLockUntil;
         int jumpsUsed;
 
-        bool drivingExit;
+        bool scriptedMotion;
         bool flipping;
         bool flipReturning;
         Vector2 flipInput;
         float flipElapsed;
         Vector3 flipStart;
         Vector3 flipDirection;
+        float flipTravel;
+        Vector3 flipWallNormal;
+        Vector3 flipWallPoint;
+        Vector3 heldWallDirection;
         Quaternion cubeRest;
         Vector3 previousPosition;
 
@@ -54,6 +59,7 @@ namespace Inkshift
         public Vector3 GroundNormal { get; private set; } = Vector3.up;
         public Collider GroundSurface { get; private set; }
         public Vector3 MovementDirection { get; private set; } = Vector3.forward;
+        public Vector3 WallSqueeze { get; private set; }
         public event Action<SoundCue> Feedback;
         public event Action Relocated;
 
@@ -79,11 +85,19 @@ namespace Inkshift
 
         public void Place(Vector3 feet, int heading, bool ball, float inputDelay)
         {
+            if (scriptedMotion)
+            {
+                body.isKinematic = false;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                scriptedMotion = false;
+            }
             body.position = feet + Vector3.up * (Radius + 0.045f);
             body.linearVelocity = Vector3.zero;
             transform.position = body.position;
             previousPosition = body.position;
             flipping = false;
+            heldWallDirection = WallSqueeze = Vector3.zero;
             cubeRest = Quaternion.identity;
             cube.localRotation = Quaternion.identity;
             cube.localPosition = Vector3.zero;
@@ -104,8 +118,22 @@ namespace Inkshift
 
         public Vector3 BeginExit()
         {
+            HoldForAnimation();
+            return transform.position - Vector3.up * Radius;
+        }
+
+        public void BeginDissolve(float floorHeight)
+        {
+            HoldForAnimation();
+            Vector3 position = body.position;
+            position.y = floorHeight + (IsBall ? Radius : .5f);
+            body.position = transform.position = position;
+        }
+
+        void HoldForAnimation()
+        {
             AllowInput(false);
-            drivingExit = true;
+            scriptedMotion = true;
             body.linearVelocity = Vector3.zero;
             body.collisionDetectionMode = CollisionDetectionMode.Discrete;
             body.isKinematic = true;
@@ -115,7 +143,6 @@ namespace Inkshift
             Grounded = true;
             GroundNormal = Vector3.up;
             GroundSurface = null;
-            return transform.position - Vector3.up * Radius;
         }
 
         public void MoveThroughExit(Vector3 floorPosition, Vector3 direction, float steps)
@@ -183,7 +210,7 @@ namespace Inkshift
 
         void FixedUpdate()
         {
-            if (drivingExit)
+            if (scriptedMotion)
                 return;
 
             float dt = Time.fixedDeltaTime;
@@ -206,8 +233,15 @@ namespace Inkshift
                     Feedback?.Invoke(SoundCue.Land);
             }
 
+            if (move == Vector2.zero)
+                heldWallDirection = Vector3.zero;
             if (flipping && (!Grounded || flipElapsed >= flipDuration || (flipReturning && flipElapsed <= 0f)))
-                FinishFlip(Grounded && !flipReturning && FlipDistance() >= 0.86f);
+            {
+                bool reached = Grounded && !flipReturning && Mathf.Abs(FlipDistance() - flipTravel) <= .08f;
+                if (reached && flipWallNormal != Vector3.zero && move != Vector2.zero)
+                    heldWallDirection = flipDirection;
+                FinishFlip(reached && flipTravel > .025f);
+            }
 
             if (switchQueued && !flipping)
             {
@@ -307,15 +341,17 @@ namespace Inkshift
 
         Vector3 DriveCube(Quaternion heading, Vector3 input, float dt)
         {
+            if (flipping && flipTravel <= .025f && input != Vector3.zero && Mathf.Abs(Vector3.Dot(input, flipDirection)) < .45f)
+                FinishFlip(false);
+
             if (!flipping && move != Vector2.zero)
             {
                 Vector3 step = Mathf.Abs(move.x) > Mathf.Abs(move.y)
                     ? Vector3.right * Mathf.Sign(move.x)
                     : Vector3.forward * Mathf.Sign(move.y);
                 Vector3 direction = heading * step;
-                if (!Physics.SphereCast(body.position + Vector3.up * 0.12f, ProbeRadius, direction,
-                        out RaycastHit wall, 1.06f, surfaces, QueryTriggerInteraction.Ignore)
-                    || wall.normal.y >= 0.55f)
+                float travel = LimitCubeStep(direction, out Vector3 normal, out Vector3 point);
+                if (travel > .025f || Vector3.Dot(heldWallDirection, direction) < .99f)
                 {
                     flipping = true;
                     flipReturning = false;
@@ -323,6 +359,10 @@ namespace Inkshift
                     flipElapsed = 0f;
                     flipStart = body.position;
                     flipDirection = direction;
+                    flipTravel = travel;
+                    flipWallNormal = normal;
+                    flipWallPoint = point;
+                    heldWallDirection = Vector3.zero;
                 }
             }
 
@@ -330,7 +370,10 @@ namespace Inkshift
                 return Vector3.down * GroundStick;
 
             float traveled = FlipDistance();
-            float angle = FlipAngle(traveled);
+            bool leaning = flipTravel <= .025f;
+            float angle = leaning
+                ? Mathf.Sin(flipElapsed / flipDuration * Mathf.PI) * .29f
+                : FlipAngle(traveled / flipTravel);
             if (move != flipInput)
             {
                 // Turning the camera remaps the next step, while a changed key can reverse this one.
@@ -339,18 +382,28 @@ namespace Inkshift
                 if ((!flipReturning && along < -0.45f) || (flipReturning && along > 0.45f))
                 {
                     flipReturning = !flipReturning;
-                    flipElapsed = angle / (Mathf.PI * 0.5f) * flipDuration;
+                    if (!leaning)
+                        flipElapsed = angle / (Mathf.PI * 0.5f) * flipDuration;
                 }
             }
 
             flipElapsed = Mathf.Clamp(flipElapsed + (flipReturning ? -dt : dt), 0f, flipDuration);
             float radians = Mathf.PI * 0.5f * (flipElapsed / flipDuration);
             // Returning uses the same pivot path, so it lands on the original position.
-            float distance = 0.5f * (1f + Mathf.Sin(radians) - Mathf.Cos(radians));
+            float distance = flipTravel * 0.5f * (1f + Mathf.Sin(radians) - Mathf.Cos(radians));
             float speed = Mathf.Clamp((distance - traveled) / dt, -7f, 7f);
             cube.localRotation = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, flipDirection)) * cubeRest;
             float lift = (0.5f - CubeCornerRadius) * (Mathf.Sin(angle) + Mathf.Cos(angle) - 1f);
-            cube.localPosition = Vector3.up * lift;
+            Vector3 inset = Vector3.zero;
+            if (flipWallNormal != Vector3.zero)
+            {
+                float reach = FlatCubeReach(flipWallNormal) + lift * Mathf.Abs(Vector3.Dot(flipDirection, flipWallNormal));
+                float clearance = Vector3.Dot(body.position - flipWallPoint, flipWallNormal);
+                float compression = Mathf.Max(0f, reach - clearance);
+                inset = flipWallNormal * compression * .68f;
+                WallSqueeze = flipWallNormal * Mathf.Min(.18f, compression * 1.5f);
+            }
+            cube.localPosition = Vector3.up * lift + inset;
 
             Vector3 velocity = flipDirection * speed;
             velocity.y = -Vector3.Dot(velocity, GroundNormal) / GroundNormal.y - GroundStick;
@@ -359,12 +412,35 @@ namespace Inkshift
 
         float FlipDistance() => Vector3.Dot(body.position - flipStart, flipDirection);
 
+        float LimitCubeStep(Vector3 direction, out Vector3 normal, out Vector3 point)
+        {
+            normal = point = Vector3.zero;
+            if (!Physics.SphereCast(body.position + Vector3.up * .12f, ProbeRadius, direction,
+                    out RaycastHit wall, 1.22f, surfaces, QueryTriggerInteraction.Ignore) || wall.normal.y >= .55f)
+                return 1f;
+            Vector3 inward = Planar(wall.normal).normalized;
+            float approach = -Vector3.Dot(inward, direction);
+            if (approach <= .1f)
+                return 1f;
+            float clearance = Vector3.Dot(body.position - wall.point, inward);
+            float distance = (clearance - FlatCubeReach(inward) - WallSkin) / approach;
+            if (distance >= 1f)
+                return 1f;
+            normal = inward;
+            point = wall.point;
+            return Mathf.Max(-.12f, distance);
+        }
+
+        static float FlatCubeReach(Vector3 normal) =>
+            CubeCornerRadius + (.5f - CubeCornerRadius) * (Mathf.Abs(normal.x) + Mathf.Abs(normal.z));
+
         static float FlipAngle(float distance) =>
             Mathf.Asin((2f * Mathf.Clamp01(distance) - 1f) / Mathf.Sqrt(2f)) + Mathf.PI * 0.25f;
 
         void FinishFlip(bool completed)
         {
             flipping = false;
+            WallSqueeze = Vector3.zero;
             if (completed)
                 cubeRest = Quaternion.AngleAxis(90f, Vector3.Cross(Vector3.up, flipDirection)) * cubeRest;
             cube.localRotation = cubeRest;

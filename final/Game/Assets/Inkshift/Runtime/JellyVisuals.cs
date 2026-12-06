@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Inkshift
 {
@@ -9,14 +10,27 @@ namespace Inkshift
         [SerializeField] Transform airSpin;
 
         const float SpinDuration = 0.27f;
+        static readonly int Dissolve = Shader.PropertyToID("_Dissolve");
 
         ShapeMotor player;
+        Renderer[] surfaces;
+        ShadowCastingMode[] shadows;
+        MaterialPropertyBlock properties;
+        bool melting;
         float stretch;
         float stretchVelocity;
         float spinTime = SpinDuration;
         Vector3 spinAxis;
 
-        void Awake() => player = GetComponent<ShapeMotor>();
+        void Awake()
+        {
+            player = GetComponent<ShapeMotor>();
+            surfaces = elasticPose.GetComponentsInChildren<Renderer>(true);
+            shadows = new ShadowCastingMode[surfaces.Length];
+            for (int i = 0; i < surfaces.Length; i++)
+                shadows[i] = surfaces[i].shadowCastingMode;
+            properties = new MaterialPropertyBlock();
+        }
 
         void OnEnable()
         {
@@ -58,7 +72,7 @@ namespace Inkshift
         void LateUpdate()
         {
             float dt = Time.deltaTime;
-            if (dt <= 0f)
+            if (dt <= 0f || melting)
                 return;
 
             Vector3 velocity = player.Velocity;
@@ -73,7 +87,9 @@ namespace Inkshift
             stretch = Mathf.Clamp(stretch + stretchVelocity * springStep, -0.29f, 0.31f);
             float height = 1f + stretch;
             float width = 1f / Mathf.Sqrt(height);
-            elasticPose.localScale = new Vector3(width, height, width);
+            Vector3 squeeze = player.WallSqueeze;
+            elasticPose.localScale = new Vector3(width * (1f - Mathf.Abs(squeeze.x)), height,
+                width * (1f - Mathf.Abs(squeeze.z)));
             // Keep the bottom planted while the body squashes against the ground.
             elasticPose.localPosition = Vector3.up * (stretch * (player.Grounded ? 0.46f : 0.10f));
 
@@ -86,8 +102,35 @@ namespace Inkshift
             }
         }
 
+        public void SetMelt(float progress)
+        {
+            melting = true;
+            float collapse = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .62f, progress));
+            float height = Mathf.Lerp(1f, .055f, collapse);
+            float width = Mathf.Lerp(1f, 1.58f, collapse);
+            airSpin.localRotation = Quaternion.identity;
+            elasticPose.localScale = new Vector3(width, height, width);
+            elasticPose.localPosition = Vector3.up * ((height - 1f) * (player.IsBall ? .46f : .5f));
+            ApplyDissolve(Mathf.InverseLerp(.16f, 1f, progress));
+        }
+
+        void ApplyDissolve(float amount)
+        {
+            for (int i = 0; i < surfaces.Length; i++)
+            {
+                var renderer = surfaces[i];
+                renderer.GetPropertyBlock(properties);
+                properties.SetFloat(Dissolve, amount);
+                renderer.SetPropertyBlock(properties);
+                renderer.shadowCastingMode = amount > .30f ? ShadowCastingMode.Off : shadows[i];
+            }
+        }
+
         void ResetPose()
         {
+            if (melting)
+                ApplyDissolve(0f);
+            melting = false;
             stretch = stretchVelocity = 0f;
             spinTime = SpinDuration;
             elasticPose.localScale = Vector3.one;

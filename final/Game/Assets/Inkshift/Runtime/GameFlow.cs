@@ -90,9 +90,7 @@ namespace Inkshift
             elapsed += Time.deltaTime;
             if (player.transform.position.y < deathHeight || (keys != null && keys.rKey.wasPressedThisFrame))
             {
-                mode = Mode.Respawning;
-                player.AllowInput(false);
-                StartCoroutine(Respawn());
+                BeginRetry();
                 return;
             }
             if (hintUntil > 0f && elapsed >= hintUntil)
@@ -203,6 +201,9 @@ namespace Inkshift
                     mode = Mode.Finishing;
                     StartCoroutine(ClearStage(zone.ExitDoor));
                     break;
+                case ZoneKind.ServiceFloor:
+                    BeginRetry(zone.GetComponent<BoxCollider>().bounds.max.y);
+                    break;
             }
         }
 
@@ -248,10 +249,23 @@ namespace Inkshift
             hud.ShowResult(campaign, stageIndex, elapsed, retries, personalBest);
         }
 
-        IEnumerator Respawn()
+        void BeginRetry(float? floor = null)
+        {
+            mode = Mode.Respawning;
+            player.AllowInput(false);
+            StartCoroutine(Respawn(floor));
+        }
+
+        IEnumerator Respawn(float? floor)
         {
             retries++;
             audioFeedback.Play(SoundCue.Fall);
+            if (floor.HasValue && player.TryGetComponent(out JellyVisuals jelly))
+            {
+                player.BeginDissolve(floor.Value);
+                hud.HideHint();
+                yield return Animate(.62f, jelly.SetMelt);
+            }
             yield return Fade(1f, 0.09f);
             Transform spawn = checkpoint ? checkpoint.Spawn : startPoint;
             PlaceAt(spawn, player.IsBall);
