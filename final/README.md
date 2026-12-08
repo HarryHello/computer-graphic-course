@@ -37,6 +37,8 @@
 
 四关共用 First Marks 样板的墙板、踏板和壁灯，并以不同色调区分实验区。卷帘门嵌在末端墙体中，开启后可以进入门后的前室。踏板和可涂墙使用盒状碰撞体。壁灯斜照行进面，青色和琥珀色灯带标示路线，烘焙的局部反射呈现金属和地砖质感。[样板 Blender 源文件](art/InkshiftFirstMarksBay.blend) · [模块导出脚本](art/export_first_marks_modules.py) · [材质贴图生成脚本](art/generate_lab_finishes.py)
 
+平台和坡道使用 ambientCG 的 Metal 050 C 磨损铝材，采用 CC0 1.0 授权。项目导入 1K PNG 的颜色和 OpenGL 法线图，将金属度写入 R 通道，并将 `1 − 粗糙度` 写入 A 通道给 Unity URP 读取。钢板拼缝和螺栓来自平台模型。[原始材质下载](https://ambientcg.com/view?id=Metal050C) · [素材授权](https://docs.ambientcg.com/license/) · [项目贴图](Game/Assets/Inkshift/Art/Lab/Finishes/)
+
 ## 题目要求
 
 使用 OpenGL 或 Unity3D，结合建模工具，实现一个完整的游戏或动画。两种开发方式均需包含：

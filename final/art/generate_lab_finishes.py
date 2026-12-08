@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Inkshift laboratory finish maps."""
+"""Generate the Inkshift shutter and wet tile finish maps."""
 
 import math
 import os
@@ -61,24 +61,6 @@ def save_set(out, name, base, height, metallic, smoothness, strength):
     write_png(os.path.join(out, name + "_normal.png"), 3, normal)
     write_png(os.path.join(out, name + "_metallic_smoothness.png"), 4, packed)
 
-def make_plate(out):
-    broad, grain, fine = noise(4, 4, 11), noise(3, 64, 12), noise(5, 32, 13)
-    base, height, metal, smooth_map = [], [], [], []
-    for y in range(N):
-        rows = ([], [], [], [])
-        for x in range(N):
-            v = .55 * broad[y][x] + .30 * grain[y][x] + .15 * fine[y][x]
-            t = .86 + .28 * v
-            rows[0].append((min(255, int(176 * t)), min(255, int(183 * t)), min(255, int(190 * t))))
-            rows[1].append(.50 * grain[y][x] + .18 * fine[y][x] + .35 * broad[y][x])
-            rows[2].append(.90 + .05 * (grain[y][x] - .5))
-            rows[3].append(.62 + .16 * (broad[y][x] - .5) + .08 * (grain[y][x] - .5))
-        base.append(rows[0])
-        height.append(rows[1])
-        metal.append(rows[2])
-        smooth_map.append(rows[3])
-    save_set(out, "plate", base, height, metal, smooth_map, .8)
-
 def make_shutter(out):
     broad, grain, fine = noise(3, 5, 21), noise(2, 80, 22), noise(4, 40, 23)
     base, height, metal, smooth_map = [], [], [], []
@@ -135,6 +117,5 @@ if __name__ == "__main__":
         raise SystemExit("usage: python3 generate_lab_finishes.py OUTPUT_DIR")
     output = sys.argv[1]
     os.makedirs(output, exist_ok=True)
-    make_plate(output)
     make_shutter(output)
     make_tile(output)

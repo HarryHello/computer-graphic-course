@@ -251,7 +251,7 @@ public static class LabCampaignBuilder
         Deck("Exit stone B", 1.5f, 0, 57.55f, 3.4f, 3); Way(1.5f, 0, 57.55f, 0, false, 1, "jump");
         Deck("Exit corridor", 1.5f, 0, 65.55f, 5.2f, 10); Way(1.5f, 0, 63.55f, 0, false, 1, "enter corridor");
 
-        return Barrier("Switchback divider", -16f, ServiceFloor, 33.65f, .34f, 9.65f, 18.7f);
+        return Barrier("Switchback divider", -16f, ServiceFloor, 33.65f, .34f, 9.65f, 18.7f, bothSides: true);
     }
 
     static void TransferWing()
@@ -658,22 +658,49 @@ public static class LabCampaignBuilder
         return wall;
     }
 
-    static void PanelWall(Transform wall, Material panelFinish)
+    static void PanelWall(Transform wall, Material panelFinish, bool bothSides = false)
     {
         // Recess the backing while keeping the collision and paint planes in place.
         const float recess = .10f;
-        wall.position -= wall.forward * recess;
+        wall.TryGetComponent<BoxCollider>(out var collider);
+        Vector3 originalSize = wall.localScale;
+        if (bothSides)
+        {
+            float backingDepth = originalSize.z - recess * 2f;
+            wall.localScale = V(originalSize.x, originalSize.y, backingDepth);
+            if (collider)
+            {
+                float depthScale = originalSize.z / backingDepth;
+                collider.center = Vector3.Scale(collider.center, V(1, 1, depthScale));
+                collider.size = Vector3.Scale(collider.size, V(1, 1, depthScale));
+            }
+        }
+        else
+        {
+            wall.position -= wall.forward * recess;
+            if (collider)
+                collider.center += Vector3.forward * (recess / originalSize.z);
+        }
+
+        PlaceWallPanels(wall, panelFinish, 1);
+        if (bothSides)
+            PlaceWallPanels(wall, panelFinish, -1);
+    }
+
+    static void PlaceWallPanels(Transform wall, Material panelFinish, int side)
+    {
         Vector3 size = wall.localScale;
-        if (wall.TryGetComponent<BoxCollider>(out var collider))
-            collider.center += Vector3.forward * (recess / size.z);
         int columns = Mathf.CeilToInt(size.x / 5.2f), rows = Mathf.CeilToInt(size.y / 4);
         float bayWidth = size.x / columns, bayHeight = size.y / rows;
         Vector3 scale = Divide(V(bayWidth / 5.2f, bayHeight / 4, 1), size);
         for (int row = 0; row < rows; row++)
         for (int column = 0; column < columns; column++)
         {
-            Vector3 centre = V((column + .5f) * bayWidth - size.x * .5f, row * bayHeight - size.y * .5f, size.z * .5f + .003f);
+            Vector3 centre = V((column + .5f) * bayWidth - size.x * .5f, row * bayHeight - size.y * .5f,
+                side * (size.z * .5f + .003f));
             var bay = FirstMarksModule("Panel Bay", wall, Divide(centre, size), scale);
+            if (side < 0)
+                bay.localRotation = Quaternion.Euler(0, 180, 0);
             if (panelFinish != materials["Room panel 0"])
             {
                 var renderer = bay.GetComponentInChildren<MeshRenderer>();
@@ -730,11 +757,11 @@ public static class LabCampaignBuilder
         light.shadowBias = .08f; light.shadowNormalBias = .25f;
     }
 
-    static BoxCollider Barrier(string name, float x, float top, float z, float width, float height, float length)
+    static BoxCollider Barrier(string name, float x, float top, float z, float width, float height, float length, bool bothSides = false)
     {
         var wall = Wall(name, course, V(x, top + height * .5f, z), Vector3.right,
             length, height, materials["Frame"], thickness: width);
-        PanelWall(wall, materials["Room panel 0"]);
+        PanelWall(wall, materials["Room panel 0"], bothSides);
         return wall.GetComponent<BoxCollider>();
     }
 
@@ -762,7 +789,7 @@ public static class LabCampaignBuilder
             string name = i == 0 ? "Blue-grey wall plates" : Scenes[i] + " wall plates";
             materials["Room panel " + i] = FinishSurface(name, wallMaps, wallTints[i], Vector2.one, .59f, .87f);
         }
-        materials["Deck"] = FinishSurface("Brushed deck plates", Finishes + "/plate", new Color(.91f, .95f, 1f), V2(1.55f, 1.55f), .32f, .82f);
+        materials["Deck"] = FinishSurface("Brushed deck plates", Finishes + "/plate", new Color(.68f, .70f, .74f), Vector2.one, .72f, .85f);
         materials["Floor"] = FinishSurface("Wet service tiles", Finishes + "/tile", Color.white, Vector2.one, .35f, 1f, clearCoat: true);
         var shutter = FinishSurface("Shutter steel", Finishes + "/shutter", Color.white, Vector2.one, .56f, 1);
         var lamp = Lit("Frosted wall lamp", new Color(.64f, .8f, .91f), .31f, 0, null, Vector2.one, false, folder);
