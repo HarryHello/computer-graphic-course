@@ -11,6 +11,7 @@ namespace Inkshift
         [SerializeField] float lookAhead = 1.4f;
         [SerializeField, Range(20f, 90f)] float fieldOfView = 51f;
         [SerializeField] float turnDuration = 0.34f;
+        [SerializeField] BoxCollider framingWall;
 
         Camera lens;
         bool framingExit;
@@ -97,6 +98,15 @@ namespace Inkshift
             Quaternion orbit = Quaternion.Euler(0f, yaw, 0f);
             Vector3 look = focus + orbit * new Vector3(0f, 0.1f, lookAhead);
             Vector3 position = focus + orbit * new Vector3(0f, height, -distance);
+            if (framingWall)
+            {
+                Bounds clearance = framingWall.bounds;
+                clearance.Expand(.6f);
+                Vector3 anchor = target.transform.position;
+                Vector3 offset = position - anchor;
+                if (clearance.IntersectRay(new Ray(anchor, offset), out float hit) && hit < offset.magnitude)
+                    position.x = anchor.x < clearance.center.x ? clearance.min.x : clearance.max.x;
+            }
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(look - position, Vector3.up));
         }
     }

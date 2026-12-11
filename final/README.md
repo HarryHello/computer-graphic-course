@@ -27,7 +27,17 @@
 - 修改路线布局后，可在 Unity 的 **Inkshift → Rebuild route** 中按关卡重建并保存场景。打开对应场景，运行 **Inkshift → Validate laboratory routes**，可在 Console 检查路线标记下方是否有可站立的碰撞面。
 - 构建时使用 Unity 的 **File → Build Profiles**，目标为 macOS 和 Windows。标题场景在场景列表第一位。
 
-当前版本使用 Unity URP 光照和阴影。四间实验室使用 Blender 模块与 Unity 材质搭建。课程要求中的自实现 Phong 光照和阴影、Phong / Gouraud 着色切换及网格查看留待后续完成。
+## 课程演示
+
+标题场景和四条正式路线采用自实现的 Phong 光照。游玩中按 **Esc**，点击 **PHONG SHADING** 可让场景和角色的顶灯与补光切换为 Gouraud 逐顶点计算。局部壁灯在两种模式下都按像素计算光斑，避免在粗网格的墙面上拉出亮带。
+
+关卡为平台和隔墙生成 2048 × 2048 固定阴影图，并用随角色更新的 1024 × 1024 阴影图记录角色和卷帘。两张图都从顶灯方向记录最近遮挡面的线性深度。接收面比较深度并做 3 × 3 邻域过滤。[关卡照明](Game/Assets/Inkshift/Runtime/PlayroomLighting.cs) · [场景着色器](Game/Assets/Inkshift/Art/Shaders/Playroom%20Phong.shader) · [共用光照与深度比较](Game/Assets/Inkshift/Art/Shaders/InkshiftPhong.hlsl)
+
+从标题菜单选择 **Rendering Lab**。选中 **Sphere**，保持机位和灯光方向不变，即可对照 Phong 逐像素计算与 Gouraud 逐顶点计算的高光。调整 **Light direction** 可以观察阴影随光源转动，**Shadows** 用于对比开启和关闭的画面。拖动观察台可环绕模型，滚轮可拉近或拉远。
+
+选择 **Trestle** 查看 Blender 导入的 FBX 平台支架。**Triangle mesh** 显示渲染模型的三角边，面板列出原始网格的顶点和三角形数量。**UV checker** 显示模型的 UV 分布，常态下展台和模型使用 B1 的 EVA 颜色贴图。[Blender 模块](art/InkshiftLabKit.blend) · [导入模型](Game/Assets/Inkshift/Art/Lab/Models/PlatformTrestle.fbx)
+
+演示场景与正式路线共用 Phong 漫反射、反射向量高光和阴影图绘制。编辑器内可用 **Inkshift → Rebuild rendering lab** 重建展示场景。[演示着色器](Game/Assets/Inkshift/Art/Shaders/Course%20Surface.shader) · [阴影图绘制](Game/Assets/Inkshift/Runtime/CourseShadowMap.cs)
 
 ## 软胶拼插垫美术
 

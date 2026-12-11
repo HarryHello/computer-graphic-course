@@ -8,6 +8,7 @@
                 <ui:VisualElement class="title-actions">
                     <ui:Button name="playButton" text="START RUN" class="action primary" />
                     <ui:Button name="stagesButton" text="SELECT ROUTE" class="action" />
+                    <ui:Button name="renderingLabButton" text="RENDERING LAB" class="action button-quiet" />
                     <ui:Button name="quitButton" text="EXIT GAME" class="action button-quiet" />
                 </ui:VisualElement>
                 <ui:Label name="titleProgress" class="title-progress" />

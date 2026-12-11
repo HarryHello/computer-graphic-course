@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Inkshift/Scenes/Cloudline.unity
     guid: 854b22e903d764fb69a31a3407be6bcd
+  - enabled: 1
+    path: Assets/Inkshift/Scenes/RenderingLab.unity
+    guid: d13bc20f59add4a83996794487ae48a3
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

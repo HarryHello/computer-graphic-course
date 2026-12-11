@@ -1,0 +1,41 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="RenderingLab.uss" />
+    <ui:VisualElement name="lab" class="lab" picking-mode="Ignore">
+        <ui:VisualElement name="orbitArea" class="orbit-area" />
+        <ui:VisualElement name="labPanel" class="lab-panel">
+            <ui:ScrollView class="lab-controls" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
+                <ui:Button name="return" text="‹  Back to Inkshift" class="back-link" />
+                <ui:Label text="Rendering lab" class="lab-title" />
+
+                <ui:Label text="Model" class="group-label" />
+                <ui:VisualElement class="options">
+                    <ui:Button name="sphere" text="Sphere" class="option" />
+                    <ui:Button name="cube" text="Cube" class="option" />
+                    <ui:Button name="support" text="Trestle" class="option" />
+                </ui:VisualElement>
+                <ui:Label name="source" class="detail source" />
+                <ui:Label name="meshStats" class="detail" />
+
+                <ui:Label text="Shading" class="group-label" />
+                <ui:VisualElement class="options">
+                    <ui:Button name="phong" text="Phong" class="option" />
+                    <ui:Button name="gouraud" text="Gouraud" class="option" />
+                </ui:VisualElement>
+                <ui:Label name="shadingDescription" class="detail source" />
+
+                <ui:VisualElement class="light-header">
+                    <ui:Label text="Light direction" class="group-label" />
+                    <ui:Label name="lightAngle" class="light-angle" />
+                </ui:VisualElement>
+                <ui:Slider name="light" low-value="-180" high-value="180" value="30" class="angle-slider" />
+                <ui:Toggle name="shadows" label="Shadows" value="true" class="display-toggle" />
+                <ui:Toggle name="wire" label="Triangle mesh" class="display-toggle" />
+                <ui:Toggle name="uv" label="UV checker" class="display-toggle" />
+            </ui:ScrollView>
+        </ui:VisualElement>
+        <ui:VisualElement class="view-controls" picking-mode="Ignore">
+            <ui:Label text="Drag to orbit   ·   Scroll to zoom" class="view-hint" picking-mode="Ignore" />
+            <ui:Button name="resetView" text="Reset view" class="reset-view" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -14,6 +14,7 @@ namespace Inkshift
         public Vector3 StagingPosition => stagingPoint ? stagingPoint.position : transform.TransformPoint(0f, 0f, -1.55f);
         public Vector3 InteriorPosition => interiorPoint ? interiorPoint.position : transform.TransformPoint(0f, 0f, 2.4f);
         public Vector3 Forward => transform.forward;
+        public Transform Shutter => shutter;
 
         void Awake()
         {

@@ -24,21 +24,17 @@ Shader "Inkshift/Slime Gel"
             ZWrite Off
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex Vertex
             #pragma fragment Fragment
-            #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-            #include "InkshiftLocalLighting.hlsl"
+            #include "InkshiftPlayroomLighting.hlsl"
 
             TEXTURE2D(_Pattern);
             SAMPLER(sampler_Pattern);
@@ -66,6 +62,7 @@ Shader "Inkshift/Slime Gel"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 float3 positionOS : TEXCOORD3;
+                float4 directional : TEXCOORD4;
             };
 
             Varyings Vertex(Attributes input)
@@ -76,6 +73,12 @@ Shader "Inkshift/Slime Gel"
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = input.uv;
                 output.positionOS = input.positionOS;
+                output.directional = 0;
+                if (_PlayroomGouraud > .5)
+                {
+                    float3 view = GetWorldSpaceNormalizeViewDir(output.positionWS);
+                    output.directional = PlayroomDirectional(output.normalWS, view, float2(37.0, 28.0));
+                }
                 return output;
             }
 
@@ -94,16 +97,18 @@ Shader "Inkshift/Slime Gel"
                 float pattern = lerp(1.0, 0.83 + 0.17 * SAMPLE_TEXTURE2D(_Pattern, sampler_Pattern, input.uv).r,
                     _PatternWeight);
 
-                Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                float softLight = saturate(dot(n, sun.direction) * 0.5 + 0.5);
-                float light = 0.70 + 0.30 * softLight * sun.shadowAttenuation;
+                float4 directional = _PlayroomGouraud > .5 ? input.directional :
+                    PlayroomDirectional(n, view, float2(37.0, 28.0));
+                float3 diffuse, specular;
+                PlayroomLamps(input.positionWS, n, view, 28.0, diffuse, specular);
+                diffuse += directional.z * _PlayroomFillColour;
+                specular += directional.w * _PlayroomFillColour;
+                float visibility = PlayroomVisibility(input.positionWS, n, false);
+                float light = 0.70 + 0.30 * (0.5 + 0.5 * directional.x) * visibility;
                 float3 body = _Tint.rgb * light * pattern + (bent - straight) * 0.24;
-                float highlight = pow(saturate(dot(n, SafeNormalize(sun.direction + view))), 98.0) * sun.shadowAttenuation;
                 float sheen = pow(saturate(dot(n, SafeNormalize(float3(-0.44, 0.8, 0.40) + view))), 21.0);
                 float3 rim = lerp(_Tint.rgb, float3(0.90, 1.0, 1.0), 0.42);
-                float3 diffuse, specular;
-                InkshiftLocalLighting(input.positionWS, screenUV, n, view, 78.0, diffuse, specular);
-                float3 color = body + rim * fresnel * 0.28 + sun.color * highlight * 0.70 + sheen * 0.12;
+                float3 color = body + rim * fresnel * 0.28 + _PlayroomKeyColour * directional.y * visibility * 0.83 + sheen * 0.12;
                 if (_RoomReflection > 0.0)
                 {
                     float3 environment = GlossyEnvironmentReflection(reflect(-view, n), input.positionWS, 0.17, 1.0, screenUV);
@@ -121,36 +126,5 @@ Shader "Inkshift/Slime Gel"
             ENDHLSL
         }
 
-        Pass
-        {
-            Name "ShadowCaster"
-            Tags { "LightMode"="ShadowCaster" }
-            ZWrite On
-            ColorMask 0
-
-            HLSLPROGRAM
-            #pragma vertex ShadowVertex
-            #pragma fragment ShadowFragment
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            float3 _LightDirection;
-            float3 _LightPosition;
-
-            float4 ShadowVertex(float3 positionOS : POSITION, float3 normalOS : NORMAL) : SV_POSITION
-            {
-                float3 position = TransformObjectToWorld(positionOS);
-                float3 normal = TransformObjectToWorldNormal(normalOS);
-#if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
-                float3 lightDirection = normalize(_LightPosition - position);
-#else
-                float3 lightDirection = _LightDirection;
-#endif
-                return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(position, normal, lightDirection)));
-            }
-
-            half4 ShadowFragment() : SV_Target { return 0; }
-            ENDHLSL
-        }
     }
 }

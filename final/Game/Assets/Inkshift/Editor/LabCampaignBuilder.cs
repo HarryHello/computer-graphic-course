@@ -508,10 +508,10 @@ public static class LabCampaignBuilder
         float left = centreX - halfWidth, right = centreX + halfWidth;
         Material panel = materials["Room panel " + style];
 
-        Transform Side(string name, Vector3 position, Vector3 inward, float width, float tall)
+        Transform Side(string name, Vector3 position, Vector3 inward, float width, float tall, bool bothSides = false)
         {
             var wall = Wall(name, lab, position, inward, width, tall, materials["Seam"]);
-            PanelWall(wall, panel);
+            PanelWall(wall, panel, bothSides);
             foreach (var surface in wall.GetComponentsInChildren<MeshRenderer>())
                 surface.shadowCastingMode = ShadowCastingMode.Off;
             return wall;
@@ -550,8 +550,13 @@ public static class LabCampaignBuilder
         if (training)
         {
             partition = Side("Training bay wall", V(6.5f, middleY, (near + partitionEnd) * .5f), Vector3.left,
-                partitionEnd - near, height);
-            walls.Add(partition);
+                partitionEnd - near, height, bothSides: true);
+        }
+        if (camera.TryGetComponent<QuarterCamera>(out var quarterCamera))
+        {
+            var framing = new SerializedObject(quarterCamera);
+            framing.FindProperty("framingWall").objectReferenceValue = partition ? partition.GetComponent<BoxCollider>() : null;
+            framing.ApplyModifiedPropertiesWithoutUndo();
         }
         walls.Add(roof);
         var cutaway = new SerializedObject(lab.gameObject.AddComponent<LabWalls>());
@@ -565,7 +570,7 @@ public static class LabCampaignBuilder
         cutaway.ApplyModifiedPropertiesWithoutUndo();
 
         var lights = Group("Playroom night-lights", lab, Vector3.zero);
-        Color lightColor = SoftPlayroomArt.Tint("ffdf9d");
+        Color lightColor = SoftPlayroomArt.Tint("ffe2bb");
         for (float z = near + 4.7f; z < far - 1.3f; z += 6.9f)
         {
             var nearEast = partition && z < partitionEnd ? partition : east;
@@ -578,16 +583,17 @@ public static class LabCampaignBuilder
                 float drop = Mathf.Clamp(Mathf.Abs(target.x - wall.position.x) * .53f, 3.5f, 6.5f);
                 float lampHeight = Mathf.Clamp(target.y + drop * .75f, 2.92f, ceiling - 1.1f);
                 Vector3 point = V(wall.position.x, lampHeight, z) + wall.forward * .29f;
-                float distance = Vector3.Distance(point, target);
-                float intensity = Mathf.Clamp(27f * distance * distance / 56.25f, 11f, 94f);
-                AimWallLamp(wall, lights, point, target, lightColor, intensity, Mathf.Max(12f, distance + 7.5f));
+                target.y -= Mathf.Clamp((target.y - floor) * .45f, 0f, 2.2f);
+                float squareDistance = (point - target).sqrMagnitude;
+                float intensity = Mathf.Clamp(.84f * squareDistance, 20f, 205f);
+                AimWallLamp(wall, lights, point, target, lightColor, intensity, Mathf.Max(13f, Mathf.Sqrt(squareDistance) + 8.5f));
             }
         }
         var destination = exit ?? V(3.3f, -.4f, .5f);
         if (playable)
         {
             Vector3 apron = V(destination.x - 2.95f, destination.y + 3.0f, far - .21f);
-            AimWallLamp(rear, lights, apron, destination + Vector3.back * 2.1f, lightColor, 16f, 12f);
+            AimWallLamp(rear, lights, apron, destination + Vector3.back * 2.1f, lightColor, 24f, 12f);
         }
 
         ServiceTiles(lab, V(centreX, floor, mid), halfWidth, length * .5f);
@@ -611,28 +617,12 @@ public static class LabCampaignBuilder
                 Drain(lab, V(origin + edge * side, floor + .012f, z));
         }
 
-        var sun = Group("Ceiling softbox", lab, Vector3.zero).gameObject.AddComponent<Light>();
-        sun.type = LightType.Directional;
-        sun.transform.rotation = Quaternion.Euler(66f, -33f, 0);
-        sun.color = SoftPlayroomArt.Tint("fff3e0");
-        sun.intensity = 1.12f;
-        sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = .79f;
-        sun.shadowNormalBias = .32f;
-        sun.shadowBias = .12f;
-        var fill = Group("Lavender bounce", lab, Vector3.zero).gameObject.AddComponent<Light>();
-        fill.type = LightType.Directional;
-        fill.transform.rotation = Quaternion.Euler(40f, 152f, 0);
-        fill.color = SoftPlayroomArt.Tint("e6dcff");
-        fill.intensity = .37f;
-        RenderSettings.sun = sun;
+        RenderSettings.sun = null;
         RenderSettings.skybox = null;
-        RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = SoftPlayroomArt.Tint("c0bed0");
-        RenderSettings.ambientEquatorColor = SoftPlayroomArt.Tint("aca4ba");
-        RenderSettings.ambientGroundColor = SoftPlayroomArt.Tint("8475a2");
-        RenderSettings.ambientIntensity = 1;
         RenderSettings.fog = false;
+        camera.GetComponent<Camera>().GetUniversalAdditionalCameraData().renderShadows = false;
+        var bounds = new Bounds(V(centreX, middleY, mid + 2.5f), V(halfWidth * 2 + 2f, height + 4f, length + 9f));
+        ConfigurePlayroomLighting(lab, bounds, player, Object.FindFirstObjectByType<LabExitDoor>()?.Shutter);
 
         string scene = SceneManager.GetActiveScene().name;
         if (exit.HasValue)
@@ -652,6 +642,31 @@ public static class LabCampaignBuilder
         var volume = Group("Playroom grade", lab, Vector3.zero).gameObject.AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = SoftPlayroomArt.Grade();
+    }
+
+    static void ConfigurePlayroomLighting(Transform lab, Bounds bounds, Transform focus, Transform shutter)
+    {
+        var roots = SceneManager.GetActiveScene().GetRootGameObjects();
+        var bulbs = roots.SelectMany(root => root.GetComponentsInChildren<Light>(true)).ToArray();
+        foreach (Light bulb in bulbs)
+            bulb.enabled = false;
+
+        var room = new List<MeshFilter>();
+        var moving = new List<MeshFilter>();
+        foreach (MeshFilter filter in roots.SelectMany(root => root.GetComponentsInChildren<MeshFilter>(true)))
+        {
+            var renderer = filter.GetComponent<MeshRenderer>();
+            if (!renderer || !filter.sharedMesh || renderer.shadowCastingMode == ShadowCastingMode.Off)
+                continue;
+            Transform mesh = filter.transform;
+            if ((focus && mesh.IsChildOf(focus) && !mesh.IsChildOf(course)) || (shutter && mesh.IsChildOf(shutter)))
+                moving.Add(filter);
+            else if (renderer.enabled && filter.gameObject.activeInHierarchy)
+                room.Add(filter);
+        }
+        var shader = Shader.Find("Inkshift/Course Surface");
+        lab.gameObject.AddComponent<PlayroomLighting>().Configure(shader, bounds,
+            focus ? focus : lab, room.ToArray(), moving.ToArray(), bulbs);
     }
 
     static void AddRoomProbe(Transform lab, string name, Vector3 capture, Vector3 bounds, Vector3 centre)
@@ -689,7 +704,9 @@ public static class LabCampaignBuilder
         mesh.RecalculateTangents();
         EditorUtility.SetDirty(mesh);
         floor.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-        floor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = materials["Rubber"];
+        var renderer = floor.gameObject.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = materials["Rubber"];
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
     }
 
     static Transform Wall(string name, Transform parent, Vector3 position, Vector3 inward, float width, float height,
@@ -801,18 +818,19 @@ public static class LabCampaignBuilder
         mount.position = mountPoint;
         var cradle = Group("Downward lamp cradle", mount, Vector3.zero);
         cradle.localRotation = Quaternion.Euler(11, 0, 0);
-        SoftPlayroomArt.Visual("Rounded violet lamp housing", cradle, Vector3.zero, Quaternion.identity,
+        var housing = SoftPlayroomArt.Visual("Rounded violet lamp housing", cradle, Vector3.zero, Quaternion.identity,
             SoftPlayroomArt.LampHousing(), materials["Frame"]);
         var diffuser = SoftPlayroomArt.Visual("Warm opal diffuser", cradle, V(0, -.052f, .115f),
             Quaternion.identity, SoftPlayroomArt.Dome(), materials["Opal"]);
+        housing.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         diffuser.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         Vector3 source = cradle.TransformPoint(V(0, -.1f, .36f));
-        Spot(lights, source, target, color, intensity, range, 86f);
+        Spot(lights, source, target, color, intensity, range, 76f);
         var wash = Group("Opal wall spill", lights, source - Vector3.up * .10f).gameObject.AddComponent<Light>();
         wash.type = LightType.Point;
         wash.color = color;
         wash.range = 2.4f;
-        wash.intensity = 1.8f;
+        wash.intensity = 1.65f;
     }
 
     static void Spot(Transform parent, Vector3 at, Vector3 target, Color color, float intensity, float range, float angle)
@@ -908,7 +926,7 @@ public static class LabCampaignBuilder
         course = Group("Laboratory display", exhibit.transform, Vector3.zero); platformCount = 0;
         Deck("Exhibit plinth", 3.3f, -.4f, .5f, 6, 8);
         var lab = Group("Laboratory backdrop", null, Vector3.zero);
-        BuildRoom(lab, camera.transform, 0, 12, -11, 19, 0);
+        BuildRoom(lab, camera.transform, 0, 12, -11, 19, 0, player: exhibit.transform);
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save " + scene.name + ".");

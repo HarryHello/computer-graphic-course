@@ -44,7 +44,7 @@ static class SoftPlayroomArt
         materials["Amber"] = Foam("Apricot takeoff markings", "f99136");
         materials["Checkpoint idle"] = Emissive("Mint checkpoint", "7de7d3", .14f);
         materials["Checkpoint"] = Emissive("Cyan checkpoint active", "81ffe1", .47f);
-        materials["Opal"] = Emissive("Warm opal diffuser", "fff0c3", 3.7f);
+        materials["Opal"] = Emissive("Warm opal diffuser", "fff0c3", 1.8f);
         materials["Post cap"] = Foam("Lemon checkpoint cap", "f8c34b");
         materials["Shutter"] = Foam("Lilac roller pads", "a27bcf");
         materials["Gel cube"] = CopyFinish("Tangerine jelly", "Lab gel amber");
@@ -122,33 +122,31 @@ static class SoftPlayroomArt
 
     static Material Foam(string name, string color, string set = "foam")
     {
-        var material = MaterialAsset(name, Shader.Find("Universal Render Pipeline/Lit"));
+        var material = MaterialAsset(name, Shader.Find("Inkshift/Playroom Phong"));
         var surface = Map(set + "_surface", TextureImporterType.Default, false);
+        bool wetFloor = set == "floor";
         material.SetColor("_BaseColor", Tint(color));
         material.SetTexture("_BaseMap", Map(set + "_base", TextureImporterType.Default, true));
         material.SetTexture("_BumpMap", Map(set + "_normal", TextureImporterType.NormalMap, false));
         material.SetTexture("_MetallicGlossMap", surface);
-        material.SetTexture("_OcclusionMap", surface);
-        material.SetFloat("_Metallic", 0);
-        material.SetFloat("_Smoothness", set == "floor" ? .83f : 1f);
-        material.SetFloat("_SmoothnessTextureChannel", 0);
-        material.SetFloat("_BumpScale", set == "floor" ? .56f : .69f);
+        material.SetFloat("_BumpScale", wetFloor ? .56f : .69f);
         material.SetFloat("_OcclusionStrength", .34f);
-        material.EnableKeyword("_NORMALMAP");
-        material.EnableKeyword("_METALLICSPECGLOSSMAP");
-        material.EnableKeyword("_OCCLUSIONMAP");
-        material.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+        material.SetFloat("_Shininess", wetFloor ? 50f : 32f);
+        material.SetFloat("_Specular", wetFloor ? .48f : .145f);
+        material.SetFloat("_RoomReflection", wetFloor ? .55f : .09f);
+        material.SetColor("_EmissionColor", Color.black);
+        material.shaderKeywords = Array.Empty<string>();
         return material;
     }
 
     static Material Emissive(string name, string color, float strength)
     {
-        var material = MaterialAsset(name, Shader.Find("Universal Render Pipeline/Lit"));
+        var material = MaterialAsset(name, Shader.Find("Inkshift/Playroom Phong"));
         Color tint = Tint(color);
         material.SetColor("_BaseColor", tint);
-        material.SetFloat("_Smoothness", .27f);
+        material.SetFloat("_Specular", .08f);
         material.SetColor("_EmissionColor", tint * strength);
-        material.EnableKeyword("_EMISSION");
+        material.shaderKeywords = Array.Empty<string>();
         return material;
     }
 

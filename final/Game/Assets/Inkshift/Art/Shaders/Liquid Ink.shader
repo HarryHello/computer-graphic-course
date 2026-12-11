@@ -19,21 +19,17 @@ Shader "Inkshift/Liquid Ink"
             ZWrite Off
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex Vertex
             #pragma fragment Fragment
-            #pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "InkshiftLocalLighting.hlsl"
+            #include "InkshiftPlayroomLighting.hlsl"
 
             TEXTURE2D(_InkState);
             SAMPLER(sampler_InkState);
@@ -133,10 +129,8 @@ Shader "Inkshift/Liquid Ink"
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 float indoors = saturate(_RoomReflection * 2.0);
-                Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                float diffuse = saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
-                float3 halfway = SafeNormalize(sun.direction + view);
-                float gloss = pow(saturate(dot(n, halfway)), lerp(28.0, 82.0, wet)) * sun.shadowAttenuation;
+                float visibility = PlayroomVisibility(input.positionWS, surfaceNormal, true);
+                float2 key = InkshiftPhong(n, view, _PlayroomKey, lerp(9.0, 28.0, wet)) * visibility;
                 float3 reflection = reflect(-view, n);
                 float skyGlint = pow(saturate(dot(reflection, normalize(float3(-0.28, 0.83, 0.49)))), 12.0);
                 float rim = pow(1.0 - saturate(dot(n, view)), 3.5);
@@ -144,13 +138,16 @@ Shader "Inkshift/Liquid Ink"
                 float pool = smoothstep(0.04, 0.40, height);
                 float meniscus = smoothstep(0.035, 0.13, height) * (1.0 - smoothstep(0.24, 0.55, height));
                 float edgeLight = 0.35 + 0.65 * saturate(dot(n, normalize(float3(-0.61, 0.65, -0.38))));
-                float3 color = pigment * (0.62 + 0.45 * diffuse) * lerp(0.8, 1.0, pool);
-                color += sun.color * gloss * lerp(0.32, 1.05, wet);
+                float3 color = pigment * (0.62 + 0.45 * key.x) * lerp(0.8, 1.0, pool);
+                color += _PlayroomKeyColour * key.y * lerp(0.32, 1.05, wet);
                 color += (skyGlint * (0.09 + 0.13 * wet) + rim * 0.22) * float3(0.69, 0.84, 1.0) * lerp(1.0, 0.18, indoors);
                 color += meniscus * edgeLight * wet * lerp(float3(0.38, 0.45, 0.51), pigment * 0.26 + 0.025, indoors);
                 float3 localDiffuse, localGloss;
-                float glossPower = lerp(24.0, 70.0, wet) * lerp(1.0, 3.4, indoors);
-                InkshiftLocalLighting(input.positionWS, screenUV, n, view, glossPower, localDiffuse, localGloss);
+                float glossPower = lerp(8.0, 24.0, wet) * lerp(1.0, 3.4, indoors);
+                PlayroomLamps(input.positionWS, n, view, glossPower, localDiffuse, localGloss);
+                float2 fill = InkshiftPhong(n, view, _PlayroomFill, glossPower);
+                localDiffuse += _PlayroomFillColour * fill.x;
+                localGloss += _PlayroomFillColour * fill.y;
                 color += pigment * localDiffuse * lerp(0.12, 0.27, pool);
                 color += localGloss * lerp(0.34, 0.85, wet) * lerp(1.0, 1.65, indoors);
                 if (_RoomReflection > 0.0)

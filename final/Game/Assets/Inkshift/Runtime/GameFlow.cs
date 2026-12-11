@@ -107,6 +107,12 @@ namespace Inkshift
                 Load(campaign[campaign.NextUncleared].Scene);
         }
 
+        public void OpenRenderingLab()
+        {
+            if (mode == Mode.Title)
+                Load(RenderingLab.SceneName);
+        }
+
         public void ShowStages()
         {
             if (mode != Mode.Title)
@@ -137,7 +143,7 @@ namespace Inkshift
             mode = Mode.Paused;
             player.AllowInput(false);
             Time.timeScale = 0f;
-            hud.ShowPause(campaign[stageIndex].Title);
+            hud.ShowPause(campaign[stageIndex].Title, FindFirstObjectByType<PlayroomLighting>());
         }
 
         public void Resume()

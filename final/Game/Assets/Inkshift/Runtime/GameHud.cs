@@ -43,6 +43,7 @@ namespace Inkshift
             Get<VisualElement>("routeGlyph").generateVisualContent += DrawTurnGlyph;
             BindClick(Get<Button>("playButton"), flow.Play);
             BindClick(Get<Button>("stagesButton"), flow.ShowStages);
+            BindClick(Get<Button>("renderingLabButton"), flow.OpenRenderingLab);
             BindClick(Get<Button>("backButton"), flow.ShowTitle);
             Button pause = Get<Button>("pauseButton");
             pause.focusable = false;
@@ -221,9 +222,21 @@ namespace Inkshift
 
         public void HideHint() => Visible("hint", false);
 
-        public void ShowPause(string stageName)
+        public void ShowPause(string stageName, PlayroomLighting lighting)
         {
             ShowDialog("ROUTE PAUSED", "Paused", stageName, "RESUME", flow.Resume, "RESTART ROUTE");
+            if (!lighting)
+                return;
+
+            var shading = new Button { name = "playroomShading", text = lighting.Gouraud ? "GOURAUD SHADING" : "PHONG SHADING" };
+            shading.AddToClassList("action");
+            shading.AddToClassList("button-quiet");
+            BindClick(shading, () =>
+            {
+                lighting.SetGouraud(!lighting.Gouraud);
+                shading.text = lighting.Gouraud ? "GOURAUD SHADING" : "PHONG SHADING";
+            });
+            Get<VisualElement>("dialogActions").Add(shading);
         }
 
         public void ShowResult(Campaign campaign, int index, float elapsed, int retries, bool best)
