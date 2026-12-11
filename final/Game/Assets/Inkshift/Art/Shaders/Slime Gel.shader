@@ -8,6 +8,7 @@ Shader "Inkshift/Slime Gel"
         _Refraction("Refraction strength", Range(0, 0.045)) = 0.024
         _PigmentDensity("Pigment density", Range(0, 1)) = 0
         _RoomReflection("Room reflection", Range(0, 1)) = 0
+        _ClearShell("Glossy jelly coating", Range(0, 1)) = 0
         _Dissolve("Dissolve", Range(0, 1)) = 0
     }
 
@@ -47,6 +48,7 @@ Shader "Inkshift/Slime Gel"
             float _Refraction;
             float _PigmentDensity;
             float _RoomReflection;
+            float _ClearShell;
             float _Dissolve;
             CBUFFER_END
 
@@ -108,7 +110,9 @@ Shader "Inkshift/Slime Gel"
                     color += environment * _RoomReflection * (0.12 + 0.46 * fresnel);
                 }
                 color += _Tint.rgb * diffuse * 0.17 + specular * 0.54;
-                float opacity = saturate(lerp(0.50, 0.68, _PigmentDensity) + 0.13 * fresnel);
+                float glint = pow(saturate(dot(n, SafeNormalize(float3(-0.44, 0.8, 0.40) + view))), 185.0);
+                color += _ClearShell * (float3(1.0, 0.94, 0.78) * glint * 0.84 + rim * fresnel * 0.14);
+                float opacity = saturate(lerp(0.50, 0.68, _PigmentDensity) + 0.13 * fresnel + 0.235 * _ClearShell);
                 float grain = 0.5 + 0.34 * sin(input.positionOS.x * 18.0 + input.positionOS.y * 7.0) *
                     sin(input.positionOS.z * 21.0 - input.positionOS.y * 12.0);
                 opacity *= (1.0 - _Dissolve) * smoothstep(-0.1, 0.1, grain + 0.64 - _Dissolve);

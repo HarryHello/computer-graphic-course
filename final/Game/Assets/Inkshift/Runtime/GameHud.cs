@@ -8,7 +8,6 @@ namespace Inkshift
     public sealed class GameHud : MonoBehaviour
     {
         static readonly string[] Headings = { "N", "E", "S", "W" };
-        static readonly string[] JumpPips = { "□  □", "▪  □", "▪  ▪" };
 
         VisualElement root;
         GameFlow flow;
@@ -19,7 +18,7 @@ namespace Inkshift
         int lastTenths = -1;
         int lastRetries = -1;
         Label form;
-        Label jumps;
+        VisualElement jumps;
         Label compass;
         Label timer;
         Label retryCount;
@@ -34,15 +33,14 @@ namespace Inkshift
             feedback = GetComponent<FeedbackAudio>();
             root = GetComponent<UIDocument>().rootVisualElement;
             root.StretchToParentSize();
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            root.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(font));
             form = Get<Label>("form");
-            jumps = Get<Label>("jumpPips");
+            jumps = Get<VisualElement>("jumpPips");
             compass = Get<Label>("compass");
             timer = Get<Label>("timer");
             retryCount = Get<Label>("retryCount");
             blackout = Get<VisualElement>("blackout");
             routePips = Get<VisualElement>("routePips");
+            Get<VisualElement>("routeGlyph").generateVisualContent += DrawTurnGlyph;
             BindClick(Get<Button>("playButton"), flow.Play);
             BindClick(Get<Button>("stagesButton"), flow.ShowStages);
             BindClick(Get<Button>("backButton"), flow.ShowTitle);
@@ -56,6 +54,28 @@ namespace Inkshift
                 if (waitForSubmitRelease)
                     evt.StopImmediatePropagation();
             }, TrickleDown.TrickleDown);
+        }
+
+        static void DrawTurnGlyph(MeshGenerationContext context)
+        {
+            Painter2D painter = context.painter2D;
+            var violet = new Color32(95, 49, 159, 255);
+            painter.strokeColor = violet;
+            painter.fillColor = violet;
+            painter.lineWidth = 7;
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(7, 30));
+            painter.LineTo(new Vector2(7, 15));
+            painter.LineTo(new Vector2(27, 15));
+            painter.Stroke();
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(24, 5));
+            painter.LineTo(new Vector2(35, 15));
+            painter.LineTo(new Vector2(24, 25));
+            painter.ClosePath();
+            painter.Fill();
         }
 
         void Update()
@@ -131,7 +151,7 @@ namespace Inkshift
         {
             Screen("stageHud");
             Get<Label>("routeId").text = $"ROUTE {index + 1:D2} / {count:D2}";
-            Get<Label>("routeName").text = stage.Title;
+            Get<Label>("routeName").text = stage.Title.ToUpperInvariant();
             SetCheckpoint(0, checkpointCount);
         }
 
@@ -147,7 +167,8 @@ namespace Inkshift
             }
             if (lastJumps != jumpsLeft)
             {
-                jumps.text = JumpPips[Mathf.Clamp(jumpsLeft, 0, JumpPips.Length - 1)];
+                for (int i = 0; i < jumps.childCount; i++)
+                    jumps[i].EnableInClassList("ready", i < jumpsLeft);
                 if (lastJumps >= 0)
                     Pulse(jumps);
                 lastJumps = jumpsLeft;

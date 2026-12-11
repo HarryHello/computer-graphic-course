@@ -13,9 +13,6 @@ using Object = UnityEngine.Object;
 // Rebuilds the authored campaign while retaining each scene's player, camera and flow objects.
 public static class LabCampaignBuilder
 {
-    const string Art = "Assets/Inkshift/Art/Lab";
-    const string FirstMarksArt = Art + "/First Marks";
-    const string Finishes = Art + "/Finishes";
     const string SceneDir = "Assets/Inkshift/Scenes/";
     const float ServiceFloor = -4.8f;
     const float TreadThickness = .42f;
@@ -25,7 +22,6 @@ public static class LabCampaignBuilder
     static readonly string[] Scenes = { "FirstMarks", "Slipstream", "QuarterTurn", "Cloudline" };
     static readonly Vector3[] Exits = { new(3, 0, 65.5f), new(13, 0, 94.3f), new(1.5f, 0, 68.05f), new(-11.5f, 2.1f, 89.5f) };
     static readonly Dictionary<string, Material> materials = new();
-    static readonly Dictionary<string, Mesh> deckMeshes = new();
     static Transform course, markers, guide;
     static GameFlow flow;
     static int guideIndex;
@@ -68,9 +64,8 @@ public static class LabCampaignBuilder
         if (title && !AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneDir + "InkshiftTitle.unity"))
             throw new InvalidOperationException("Missing title scene.");
 
-        MakeMaterials();
-        arrow = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Inkshift/Art/Route arrow.asset");
-        if (!arrow) throw new InvalidOperationException("The route arrow mesh has not been imported.");
+        SoftPlayroomArt.MakeMaterials(materials);
+        arrow = SoftPlayroomArt.Arrow();
         foreach (int index in stages) BuildStage(index);
         if (title) BuildTitle();
         if (campaign) UpdateCampaign();
@@ -137,8 +132,8 @@ public static class LabCampaignBuilder
         var motor = new SerializedObject(player);
         var cube = (Transform)motor.FindProperty("cube").objectReferenceValue;
         var sphere = (Transform)motor.FindProperty("sphere").objectReferenceValue;
-        var amber = Existing("Lab gel amber"); var aqua = Existing("Lab gel aqua");
-        var wet = Existing("Lab wet paint");
+        Material amber = materials["Gel cube"], aqua = materials["Gel ball"];
+        Material wet = materials["Ink"];
         if (!cube || !sphere || !amber || !aqua || !wet) throw new InvalidOperationException("Missing laboratory player or paint material.");
         foreach (var renderer in cube.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -155,8 +150,8 @@ public static class LabCampaignBuilder
         var framing = new SerializedObject(camera);
         framing.FindProperty("distance").floatValue = index == 1 || index == 3 ? 7.5f : 6.9f;
         framing.FindProperty("height").floatValue = index == 1 || index == 3 ? 6.4f : 5.9f;
-        framing.FindProperty("lookAhead").floatValue = index == 1 || index == 3 ? 2.7f : 2.35f;
-        framing.FindProperty("fieldOfView").floatValue = 61.7f;
+        framing.FindProperty("lookAhead").floatValue = index == 0 ? 2.35f : 2.7f;
+        framing.FindProperty("fieldOfView").floatValue = index == 2 ? 57.2f : 61.7f;
         framing.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -251,7 +246,7 @@ public static class LabCampaignBuilder
         Deck("Exit stone B", 1.5f, 0, 57.55f, 3.4f, 3); Way(1.5f, 0, 57.55f, 0, false, 1, "jump");
         Deck("Exit corridor", 1.5f, 0, 65.55f, 5.2f, 10); Way(1.5f, 0, 63.55f, 0, false, 1, "enter corridor");
 
-        return Barrier("Switchback divider", -16f, ServiceFloor, 33.65f, .34f, 9.65f, 18.7f, bothSides: true);
+        return SwitchbackDivider();
     }
 
     static void TransferWing()
@@ -283,44 +278,62 @@ public static class LabCampaignBuilder
 
     static void Deck(string name, float x, float top, float z, float width, float length, int heading = -1)
     {
-        Tread(name, V(x, top, z), Quaternion.identity, width, length);
+        Vector3 centre = V(x, top, z);
+        Tread(name, centre, Quaternion.identity, width, length);
         bool eastWest = heading < 0 ? length < 2.5f && width >= 4f : (heading & 1) == 1;
-        DeckLights(V(x, top, z), eastWest, eastWest ? length : width, eastWest ? width : length);
-        if (width > 2.4f && length > 3.5f)
-        {
-            Block("Steel underframe", course, V(x, top - .57f, z), V(width * .91f, .18f, length * .93f), materials["Frame"], false);
-            if (platformCount % 3 == 1)
-                Module("PlatformTrestle", course, V(x, top - 1.15f, z), Quaternion.identity,
-                    V(width * .82f / 2.8f, 1.04f, 1));
-            if (platformCount % 2 == 0)
-            {
-                float pierHeight = top - .68f - ServiceFloor;
-                if (pierHeight > 1)
-                    Block("Support pier", course, V(x, ServiceFloor + pierHeight * .5f, z),
-                        V(.35f, pierHeight, .42f), materials["Frame"], false);
-            }
-        }
+        DeckInlays(centre, eastWest, eastWest ? length : width, eastWest ? width : length);
+        if (width >= 4.6f && length >= 3.8f && platformCount % 3 != 0)
+            FoamTrestle(centre, width, length);
     }
 
-    static void DeckLights(Vector3 centre, bool eastWest, float width, float length)
+    static void FoamTrestle(Vector3 centre, float width, float length)
     {
-        Vector3 along = eastWest ? Vector3.right : Vector3.forward;
-        Vector3 across = eastWest ? Vector3.forward : Vector3.right;
-        bool beam = width < 2.5f && length >= 4f;
-        if (!beam && (width < 2.5f || length < 3f)) return;
+        float floor = course.parent ? -1.04f : ServiceFloor;
+        float upper = centre.y - .46f;
+        float height = upper - floor;
+        if (height < .35f)
+            return;
 
-        float lineWidth = beam ? .04f : .07f;
-        float lineLength = beam ? length - .4f : .55f;
-        float inset = beam ? .09f : .18f;
-        float near = Mathf.Min(length * .26f, 1.5f);
-        Vector3 scale = across * lineWidth + along * lineLength + Vector3.up * .012f;
+        var trestle = Group("Violet trestle", course, V(centre.x, floor, centre.z + length * .18f));
+        float halfSpan = width * .29f;
         foreach (int side in new[] { -1, 1 })
         {
-            Vector3 edge = centre + across * (side * (width * .5f - inset)) + Vector3.up * .012f;
-            if (beam) Block("Beam edge light", course, edge, scale, materials["Cyan"], false);
-            else
-                foreach (int end in new[] { -1, 1 })
-                    Block("Edge light", course, edge + along * (end * near), scale, materials["Cyan"], false);
+            Vector3 bottom = V(side * halfSpan, .18f, 0);
+            Vector3 top = V(side * halfSpan * .90f, height, 0);
+            FoamBrace("Rounded leg", trestle, bottom, top, .31f, .34f);
+            SoftPlayroomArt.Cushion("Rubber foot", trestle, bottom - Vector3.up * .105f,
+                V(.58f, .15f, .61f), materials["Steel"], .082f, .027f);
+            if (height > 2.3f)
+                FoamBrace("Diagonal brace", trestle, V(side * halfSpan * .94f, .66f, side * .075f),
+                    V(-side * halfSpan * .86f, height - .36f, side * .075f), .16f, .19f);
+        }
+        SoftPlayroomArt.Cushion("Trestle cap", trestle, V(0, height, 0),
+            V(width * .70f, .22f, .76f), materials["Frame"], .15f, .047f);
+    }
+
+    static void FoamBrace(string name, Transform parent, Vector3 from, Vector3 to, float width, float depth)
+    {
+        Vector3 delta = to - from;
+        SoftPlayroomArt.Cushion(name, parent, (from + to) * .5f, V(width, delta.magnitude, depth),
+            materials["Frame"], .065f, .031f, Quaternion.FromToRotation(Vector3.up, delta.normalized));
+    }
+
+    static void DeckInlays(Vector3 centre, bool eastWest, float width, float length)
+    {
+        if (width < 3.6f || length < 3.6f)
+            return;
+
+        Vector3 along = eastWest ? Vector3.right : Vector3.forward;
+        Vector3 across = eastWest ? Vector3.forward : Vector3.right;
+        Quaternion orientation = eastWest ? Quaternion.Euler(0, 90, 0) : Quaternion.identity;
+        foreach (int side in new[] { -1, 1 })
+        foreach (int end in new[] { -1, 1 })
+        {
+            Vector3 position = centre + across * (side * (width * .5f - .28f)) +
+                along * (end * (length * .5f - .64f)) + Vector3.up * .005f;
+            var mark = SoftPlayroomArt.Cushion("Inset lane mark", course, position, V(.153f, .022f, .69f),
+                materials["Cyan"], .072f, .008f, orientation);
+            mark.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
     }
 
@@ -330,8 +343,7 @@ public static class LabCampaignBuilder
         var tread = Block(name, course, topCentre - rotation * Vector3.up * TreadOffset,
             V(width, TreadThickness, length), materials["Frame"], true);
         tread.transform.localRotation = rotation;
-        tread.GetComponent<MeshFilter>().sharedMesh = BeveledDeck(width, length);
-        tread.GetComponent<MeshRenderer>().sharedMaterials = new[] { materials["Frame"], materials["Steel"] };
+        tread.GetComponent<MeshRenderer>().enabled = false;
         var collider = tread.GetComponent<BoxCollider>();
         collider.center = V(0, (TreadOffset - .24f) / TreadThickness, 0);
         collider.size = V(1, .48f / TreadThickness, 1);
@@ -347,28 +359,36 @@ public static class LabCampaignBuilder
         var ramp = Tread(name, (from + to) * .5f, rotation, width, length);
         if (!launch) return;
         ramp.gameObject.AddComponent<LaunchRamp>();
+        var inlays = SoftPlayroomArt.Units(ramp, "Takeoff inlays");
         for (int i = 0; i < 3; i++)
-            Block("Launch stripe", ramp, V(0, (TreadOffset + .014f) / TreadThickness, .5f - (.45f + i * .38f) / length),
-                V(.72f, .012f / TreadThickness, .12f / length), materials["Amber"], false);
+            SoftPlayroomArt.Cushion("Apricot takeoff stripe", inlays,
+                V(0, TreadOffset + .006f, length * .5f - (.46f + i * .40f)),
+                V(width * .65f, .022f, .17f), materials["Amber"], .083f, .008f);
     }
 
     static void LandingWall(string name, float x, float z, float width)
     {
         var wall = Wall(name, course, V(x, 1.55f, z), Vector3.back, width, 3.1f, materials["Frame"]);
-        PanelWall(wall, materials["Room panel 0"]);
-        WallBlock(wall, "Backstop light", V(0, 1.22f, .29f), V(width - .6f, .045f, .035f), materials["Amber"]);
+        PanelWall(wall, materials["Partition lilac"], bothSides: true);
+        var surface = SoftPlayroomArt.Units(wall, "Backstop accents");
+        SoftPlayroomArt.Visual("Apricot braking strip", surface, V(0, .83f, .184f),
+            Quaternion.identity, SoftPlayroomArt.Box(width - .72f, .13f, .032f, .064f, .01f), materials["Amber"]);
     }
 
     static void Checkpoint(float x, float y, float z, int heading, int order, string message)
     {
         checkpointCount++;
-        var ring = Cylinder("Checkpoint ring", markers, V(x, y + .022f, z), V(1.8f, .022f, 1.8f), materials["Amber"]);
-        Cylinder("Checkpoint centre", markers, V(x, y + .05f, z), V(1.42f, .014f, 1.42f), materials["Rubber"]);
+        var ring = SoftPlayroomArt.Visual("Checkpoint ring", markers, V(x, y + .014f, z),
+            Quaternion.Euler(-90, 0, 0), SoftPlayroomArt.Ring(), materials["Checkpoint idle"]);
+        ring.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        DrawArrow(V(x, y, z), heading, false);
         for (int side = -1; side <= 1; side += 2)
         {
-            Vector3 local = Quaternion.Euler(0, heading * 90, 0) * V(side * 1.25f, 0, 0);
-            Block("Checkpoint post", markers, V(x, y + .24f, z) + local, V(.14f, .48f, .14f), materials["Frame"], false);
-            Block("Checkpoint lamp", markers, V(x, y + .51f, z) + local, V(.17f, .12f, .17f), materials["Amber"], false);
+            Vector3 local = Quaternion.Euler(0, heading * 90, 0) * V(side * 1.42f, 0, 0);
+            SoftPlayroomArt.Cushion("Checkpoint post", markers, V(x, y + .19f, z) + local,
+                V(.291f, .38f, .291f), materials["Frame"], .074f, .039f);
+            SoftPlayroomArt.Cushion("Checkpoint cap", markers, V(x, y + .433f, z) + local,
+                V(.395f, .204f, .395f), materials["Post cap"], .091f, .055f);
         }
         var zone = Group("Checkpoint " + order, markers, V(x, y + .55f, z));
         var box = zone.gameObject.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = V(2.7f, 1.5f, 2.7f);
@@ -384,32 +404,45 @@ public static class LabCampaignBuilder
         s.FindProperty("activeMaterial").objectReferenceValue = materials["Checkpoint"];
         s.FindProperty("message").stringValue = message;
         s.ApplyModifiedPropertiesWithoutUndo();
-        Spot(markers, V(x, y + 1.75f, z - 1.45f), V(x, y, z + .3f), new Color(1, .65f, .28f), 2.2f, 4.6f, 76);
     }
 
     static void Exit(Vector3 threshold, bool arrivesBall)
     {
         var root = Group("Finish door", markers, threshold);
-        Block("Vestibule floor", root, V(0, -.24f, 4f), V(5.2f, .48f, 3f), materials["Deck"], true);
+        var vestibule = Block("Vestibule floor", root, V(0, -.24f, 4f), V(5.2f, .48f, 3f), materials["Deck"], true);
+        vestibule.GetComponent<MeshRenderer>().enabled = false;
+        SoftPlayroomArt.Cushion("Inner landing pad", root, V(0, -.18f, 4f), V(5.2f, .36f, 3f),
+            materials["Deck"], .23f, .07f);
         foreach (int side in new[] { -1, 1 })
-            Block("Vestibule side", root, V(side * 2.49f, 1.7f, 2.76f), V(.20f, 3.4f, 5.25f), materials["Frame"], true);
-        Block("Vestibule back", root, V(0, 1.7f, 5.45f), V(5.2f, 3.4f, .18f), materials["Frame"], true);
-        Block("Left jamb", root, V(-1.86f, 1.7f, -.10f), V(.45f, 3.4f, .44f), materials["Steel"], true);
-        Block("Right jamb", root, V(1.86f, 1.7f, -.10f), V(.45f, 3.4f, .44f), materials["Steel"], true);
-        Block("Lintel", root, V(0, 3.43f, -.17f), V(4.19f, .26f, .34f), materials["Steel"], false);
-        Block("Door indicator", root, V(0, 3.62f, -.228f), V(1.65f, .11f, .05f), materials["Amber"], false);
-        foreach (int side in new[] { -1, 1 })
-            for (int j = 0; j < 4; j++)
-                Block("Caution mark", root, V(side * 1.87f, .52f + j * .72f, -.29f),
-                    V(.29f, .08f, .07f), materials["Amber"], false);
+        {
+            Block("Vestibule side", root, V(side * 2.49f, 1.7f, 2.76f), V(.20f, 3.4f, 5.25f), materials["Partition lilac"], true);
+            var post = Block(side < 0 ? "Left jamb" : "Right jamb", root, V(side * 1.86f, 1.7f, -.10f),
+                V(.45f, 3.4f, .44f), materials["Steel"], true);
+            post.GetComponent<MeshRenderer>().enabled = false;
+            SoftPlayroomArt.Visual("Rounded roller guide", root, V(side * 1.91f, 1.70f, -.12f),
+                Quaternion.identity, SoftPlayroomArt.Box(.52f, 3.44f, .53f, .22f, .097f), materials["Steel"]);
+            SoftPlayroomArt.Visual("Mint door endcap", root, V(side * 1.92f, 2.76f, -.41f), Quaternion.identity,
+                SoftPlayroomArt.Box(.145f, .32f, .043f, .069f, .016f), materials["Checkpoint"]);
+        }
+        Block("Vestibule back", root, V(0, 1.7f, 5.45f), V(5.2f, 3.4f, .18f), materials["Partition mint"], true);
+        SoftPlayroomArt.Visual("Violet roller header", root, V(0, 3.49f, -.21f), Quaternion.identity,
+            SoftPlayroomArt.Box(4.52f, .66f, .77f, .247f, .121f), materials["Frame"]);
+        SoftPlayroomArt.Visual("Door indicator", root, V(0, 3.49f, -.610f), Quaternion.identity,
+            SoftPlayroomArt.Box(.94f, .084f, .045f, .041f, .016f), materials["Checkpoint"]);
         var shutter = Group("Moving shutter", root, V(0, 1.65f, 0));
         shutter.gameObject.AddComponent<BoxCollider>().size = V(3.26f, 3.3f, .18f);
-        Block("Shutter backing", shutter, V(0, 0, .045f), V(3.20f, 3.23f, .08f), materials["Frame"], false);
-        var slats = FirstMarksModule("Shutter Slats", shutter, V(0, 0, -.10f), V(3.26f, 3.3f, 1));
-        slats.localRotation = Quaternion.Euler(0, 180, 0);
-        Block("Vestibule strip", root, V(0, 3.15f, 4.15f), V(2.3f, .09f, .16f), materials["Cyan"], false);
-        Spot(root, V(-1.7f, 3.1f, -1.18f), V(.35f, 1.2f, .03f), new Color(1, .74f, .48f), 10f, 8f, 82f);
-        Spot(root, V(0, 3.04f, 4.1f), V(0, 0, 1.4f), new Color(.45f, .82f, 1), 12f, 7f, 82f);
+        SoftPlayroomArt.Visual("Foam roller backing", shutter, V(0, 0, .044f), Quaternion.identity,
+            SoftPlayroomArt.Box(3.245f, 3.277f, .071f, .083f, .023f), materials["Steel"]);
+        Mesh roller = SoftPlayroomArt.Box(3.243f, .247f, .165f, .108f, .062f);
+        for (int rib = 0; rib < 13; rib++)
+            SoftPlayroomArt.Visual("Roller cushion", shutter, V(0, (rib - 6) * .252f, -.018f),
+                Quaternion.identity, roller, materials["Shutter"]);
+        SoftPlayroomArt.Cushion("Vestibule diffuser", root, V(0, 3.16f, 4.15f),
+            V(2.2f, .12f, .28f), materials["Opal"], .13f, .049f);
+        Spot(root, V(-1.58f, 3.05f, -1.42f), V(.35f, 1.2f, .03f),
+            SoftPlayroomArt.Tint("ffe3b8"), 13f, 8f, 80f);
+        Spot(root, V(0, 3.04f, 4.1f), V(0, .05f, 1.4f),
+            SoftPlayroomArt.Tint("c2f2db"), 19f, 7f, 78f);
         var staging = Group("Staging point", root, V(0, 0, -1.55f));
         var inside = Group("Interior point", root, V(0, 0, 3.25f));
         var door = root.gameObject.AddComponent<LabExitDoor>(); door.Configure(shutter, staging, inside, 3.5f);
@@ -434,13 +467,22 @@ public static class LabCampaignBuilder
 
     static void Arrow(float x, float y, float z, int heading, bool launch)
     {
-        var obj = Group(launch ? "Launch arrow" : "Route arrow", markers, V(x, y + .018f, z));
-        obj.rotation = Quaternion.Euler(0, heading * 90, 0);
-        obj.localScale = V(.8f, 1, .8f);
-        obj.gameObject.AddComponent<MeshFilter>().sharedMesh = arrow;
-        var renderer = obj.gameObject.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = materials[launch ? "Amber" : "Cyan"];
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        Vector3 position = V(x, y, z);
+        if (!launch)
+            foreach (Transform mark in markers)
+                if (mark.TryGetComponent<StageZone>(out var zone) && zone.Kind == ZoneKind.Checkpoint &&
+                    (zone.Spawn.position - position).sqrMagnitude < 2.89f &&
+                    Vector3.Dot(zone.Spawn.forward, Quaternion.Euler(0, heading * 90, 0) * Vector3.forward) > .98f)
+                    return;
+        DrawArrow(position, heading, launch);
+    }
+
+    static void DrawArrow(Vector3 position, int heading, bool launch)
+    {
+        Quaternion direction = Quaternion.Euler(0, heading * 90 + 180, 0) * Quaternion.Euler(-90, 0, 0);
+        var art = SoftPlayroomArt.Visual(launch ? "Launch arrow" : "Route arrow", markers, position + Vector3.up * .015f,
+            direction, arrow, materials[launch ? "Amber" : "Cyan"]);
+        art.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
     }
 
     static void BindShutterAudio(FeedbackAudio audio)
@@ -468,15 +510,18 @@ public static class LabCampaignBuilder
 
         Transform Side(string name, Vector3 position, Vector3 inward, float width, float tall)
         {
-            var wall = Wall(name, lab, position, inward, width, tall, materials["Frame"]);
+            var wall = Wall(name, lab, position, inward, width, tall, materials["Seam"]);
             PanelWall(wall, panel);
+            foreach (var surface in wall.GetComponentsInChildren<MeshRenderer>())
+                surface.shadowCastingMode = ShadowCastingMode.Off;
             return wall;
         }
 
         var west = Side("West wall", V(left, middleY, mid), Vector3.right, length, height);
         var east = Side("East wall", V(right, middleY, mid), Vector3.left, length, height);
         var entry = Side("Entry wall", V(centreX, middleY, near), Vector3.forward, halfWidth * 2, height);
-        var roof = Wall("Ceiling", lab, V(centreX, ceiling, mid), Vector3.down, halfWidth * 2, length, materials["Frame"]);
+        var roof = Wall("Ceiling", lab, V(centreX, ceiling, mid), Vector3.down, halfWidth * 2, length, panel);
+        roof.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         Transform rear;
         if (exit is Vector3 threshold)
         {
@@ -519,24 +564,9 @@ public static class LabCampaignBuilder
             wallList.GetArrayElementAtIndex(i).objectReferenceValue = walls[i];
         cutaway.ApplyModifiedPropertiesWithoutUndo();
 
-        foreach (var wall in new[] { west, east, partition })
-        {
-            if (!wall) continue;
-            WallBlock(wall, "Wall stiffener", V(0, 2.70f - middleY, .32f),
-                V(wall.localScale.x, .13f, .20f), materials["Steel"]);
-        }
-
-        // The lamps stay lit when a nearby wall has to be hidden for the camera.
-        var lights = Group("Wall lighting", lab, Vector3.zero);
-        Color lightColor = style switch
-        {
-            1 => new Color(.72f, .9f, 1f),
-            2 => new Color(.93f, .91f, .88f),
-            3 => new Color(.78f, .85f, 1f),
-            _ => new Color(.82f, .91f, 1f)
-        };
-        int index = 0;
-        for (float z = near + 7.2f; z < far - 1.3f; z += 7.6f, index++)
+        var lights = Group("Playroom night-lights", lab, Vector3.zero);
+        Color lightColor = SoftPlayroomArt.Tint("ffdf9d");
+        for (float z = near + 4.7f; z < far - 1.3f; z += 6.9f)
         {
             var nearEast = partition && z < partitionEnd ? partition : east;
             foreach (var wall in new[] { west, nearEast })
@@ -546,19 +576,18 @@ public static class LabCampaignBuilder
                     : V(3.3f, -.2f, Mathf.Clamp(z, -1.5f, 6f));
                 target.z = Mathf.Clamp(target.z, z - 4f, z + 4f);
                 float drop = Mathf.Clamp(Mathf.Abs(target.x - wall.position.x) * .53f, 3.5f, 6.5f);
-                float lampHeight = Mathf.Clamp(target.y + drop, 3.35f, ceiling - 1.1f);
+                float lampHeight = Mathf.Clamp(target.y + drop * .75f, 2.92f, ceiling - 1.1f);
                 Vector3 point = V(wall.position.x, lampHeight, z) + wall.forward * .29f;
                 float distance = Vector3.Distance(point, target);
-                float intensity = Mathf.Clamp(32f * distance * distance / 56.25f, 18f, 127f);
-                bool shadow = index % 2 == 0 && wall == (index % 4 == 0 ? west : nearEast);
-                AimWallLamp(wall, lights, point, target, lightColor, intensity, Mathf.Max(12f, distance + 7.5f), shadow);
+                float intensity = Mathf.Clamp(27f * distance * distance / 56.25f, 11f, 94f);
+                AimWallLamp(wall, lights, point, target, lightColor, intensity, Mathf.Max(12f, distance + 7.5f));
             }
         }
         var destination = exit ?? V(3.3f, -.4f, .5f);
         if (playable)
         {
             Vector3 apron = V(destination.x - 2.95f, destination.y + 3.0f, far - .21f);
-            AimWallLamp(rear, lights, apron, destination + Vector3.back * 2.1f, lightColor, 16f, 12f, true);
+            AimWallLamp(rear, lights, apron, destination + Vector3.back * 2.1f, lightColor, 16f, 12f);
         }
 
         ServiceTiles(lab, V(centreX, floor, mid), halfWidth, length * .5f);
@@ -579,15 +608,30 @@ public static class LabCampaignBuilder
             float edge = training && z < partitionEnd ? 4.5f : halfWidth * .64f;
             float origin = training && z < partitionEnd ? 0f : centreX;
             foreach (int side in new[] { -1, 1 })
-                Module("DrainGrille", lab, V(origin + edge * side, floor + .035f, z), Quaternion.identity, Vector3.one);
+                Drain(lab, V(origin + edge * side, floor + .012f, z));
         }
 
-        RenderSettings.sun = null;
+        var sun = Group("Ceiling softbox", lab, Vector3.zero).gameObject.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.transform.rotation = Quaternion.Euler(66f, -33f, 0);
+        sun.color = SoftPlayroomArt.Tint("fff3e0");
+        sun.intensity = 1.12f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = .79f;
+        sun.shadowNormalBias = .32f;
+        sun.shadowBias = .12f;
+        var fill = Group("Lavender bounce", lab, Vector3.zero).gameObject.AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.transform.rotation = Quaternion.Euler(40f, 152f, 0);
+        fill.color = SoftPlayroomArt.Tint("e6dcff");
+        fill.intensity = .37f;
+        RenderSettings.sun = sun;
         RenderSettings.skybox = null;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.17f, .20f, .24f);
-        RenderSettings.ambientEquatorColor = new Color(.13f, .15f, .19f);
-        RenderSettings.ambientGroundColor = new Color(.058f, .067f, .083f);
+        RenderSettings.ambientSkyColor = SoftPlayroomArt.Tint("c0bed0");
+        RenderSettings.ambientEquatorColor = SoftPlayroomArt.Tint("aca4ba");
+        RenderSettings.ambientGroundColor = SoftPlayroomArt.Tint("8475a2");
+        RenderSettings.ambientIntensity = 1;
         RenderSettings.fog = false;
 
         string scene = SceneManager.GetActiveScene().name;
@@ -605,22 +649,20 @@ public static class LabCampaignBuilder
             AddRoomProbe(lab, scene, V(2, 1.2f, 3), V(halfWidth * 2 + 2, height, length + 2),
                 V(centreX, middleY, mid));
         }
-        var volume = Group("Lab grade", lab, Vector3.zero).gameObject.AddComponent<Volume>();
+        var volume = Group("Playroom grade", lab, Vector3.zero).gameObject.AddComponent<Volume>();
         volume.isGlobal = true;
-        volume.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Art + "/Lab grade.asset");
+        volume.sharedProfile = SoftPlayroomArt.Grade();
     }
 
     static void AddRoomProbe(Transform lab, string name, Vector3 capture, Vector3 bounds, Vector3 centre)
     {
         var probe = Group(name, lab, capture).gameObject.AddComponent<ReflectionProbe>();
         probe.mode = ReflectionProbeMode.Custom;
-        probe.customBakedTexture = AssetDatabase.LoadAssetAtPath<Cubemap>(Finishes + "/Reflections/" + name + ".exr");
-        if (!probe.customBakedTexture)
-            probe.customBakedTexture = AssetDatabase.LoadAssetAtPath<Cubemap>(Art + "/Room reflection.exr");
+        probe.customBakedTexture = SoftPlayroomArt.StudioReflection();
         probe.size = bounds;
         probe.center = centre - capture;
         probe.boxProjection = true;
-        probe.intensity = .92f;
+        probe.intensity = .78f;
         probe.resolution = 128;
         probe.farClipPlane = 56;
         probe.renderDynamicObjects = true;
@@ -628,10 +670,10 @@ public static class LabCampaignBuilder
 
     static void ServiceTiles(Transform lab, Vector3 centre, float halfWidth, float halfLength)
     {
-        const float atlasMetres = 19.2f;
-        var floor = Group("Wet service tiles", lab, centre);
+        const float atlasMetres = 4f;
+        var floor = Group("Indigo service mat", lab, centre);
         string meshName = SceneManager.GetActiveScene().name + " service floor";
-        string path = Art + "/Meshes/" + meshName + ".asset";
+        string path = "Assets/Inkshift/Art/Soft Playroom/Meshes/" + meshName + ".asset";
         var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
         if (!mesh)
         {
@@ -647,7 +689,7 @@ public static class LabCampaignBuilder
         mesh.RecalculateTangents();
         EditorUtility.SetDirty(mesh);
         floor.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-        floor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = materials["Floor"];
+        floor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = materials["Rubber"];
     }
 
     static Transform Wall(string name, Transform parent, Vector3 position, Vector3 inward, float width, float height,
@@ -682,288 +724,145 @@ public static class LabCampaignBuilder
                 collider.center += Vector3.forward * (recess / originalSize.z);
         }
 
+        wall.GetComponent<MeshRenderer>().sharedMaterial = materials["Seam"];
         PlaceWallPanels(wall, panelFinish, 1);
         if (bothSides)
-            PlaceWallPanels(wall, panelFinish, -1);
+        {
+            PlaceWallPanels(wall, materials["Partition lilac"], -1);
+            var crown = SoftPlayroomArt.Units(wall, "Padded divider edge");
+            SoftPlayroomArt.Cushion("Mint top cushion", crown, V(0, originalSize.y * .5f - .047f, 0),
+                V(originalSize.x - .021f, .11f, originalSize.z + .009f), materials["Partition mint"], .15f, .044f);
+        }
     }
 
     static void PlaceWallPanels(Transform wall, Material panelFinish, int side)
     {
         Vector3 size = wall.localScale;
-        int columns = Mathf.CeilToInt(size.x / 5.2f), rows = Mathf.CeilToInt(size.y / 4);
-        float bayWidth = size.x / columns, bayHeight = size.y / rows;
-        Vector3 scale = Divide(V(bayWidth / 5.2f, bayHeight / 4, 1), size);
+        int columns = Mathf.Max(1, Mathf.RoundToInt(size.x / 4.8f));
+        int rows = Mathf.Max(1, Mathf.RoundToInt(size.y / 3.65f));
+        float width = size.x / columns, height = size.y / rows;
+        var skin = SoftPlayroomArt.Units(wall, side > 0 ? "Front foam panels" : "Reverse foam panels");
+        Quaternion rotation = side > 0 ? Quaternion.identity : Quaternion.Euler(0, 180, 0);
+        SoftPlayroomArt.Visual("Continuous lilac foam joint", skin, V(0, 0, side * (size.z * .5f + .060f)),
+            rotation, SoftPlayroomArt.Box(size.x - .03f, size.y - .034f, .062f, .12f, .019f), materials["Seam"]);
         for (int row = 0; row < rows; row++)
         for (int column = 0; column < columns; column++)
         {
-            Vector3 centre = V((column + .5f) * bayWidth - size.x * .5f, row * bayHeight - size.y * .5f,
-                side * (size.z * .5f + .003f));
-            var bay = FirstMarksModule("Panel Bay", wall, Divide(centre, size), scale);
-            if (side < 0)
-                bay.localRotation = Quaternion.Euler(0, 180, 0);
-            if (panelFinish != materials["Room panel 0"])
-            {
-                var renderer = bay.GetComponentInChildren<MeshRenderer>();
-                Material[] slots = renderer.sharedMaterials;
-                int panel = Array.IndexOf(slots, materials["Room panel 0"]);
-                if (panel < 0) throw new InvalidOperationException("Panel Bay is missing its face material.");
-                slots[panel] = panelFinish;
-                renderer.sharedMaterials = slots;
-            }
+            int edges = (row > 0 ? 1 : 0) | (column < columns - 1 ? 2 : 0) |
+                (row < rows - 1 ? 4 : 0) | (column > 0 ? 8 : 0);
+            float x = (column + .5f) * width - size.x * .5f;
+            float y = (row + .5f) * height - size.y * .5f;
+            Vector3 centre = V(side * x, y, side * (size.z * .5f + .044f));
+            SoftPlayroomArt.Visual("Interlocking EVA panel", skin, centre, rotation,
+                SoftPlayroomArt.Interlock(width, height, .108f, edges), panelFinish);
         }
     }
 
     static void PlaceDeckPlates(Transform deck, float width, float length)
     {
-        const float seam = .038f;
-        int columns = Mathf.CeilToInt(width / 2.6f), rows = Mathf.CeilToInt(length / 2.6f);
-        float plateWidth = width / columns, plateLength = length / rows;
-        Vector3 scale = Divide(V(plateWidth - seam, 1, plateLength - seam), deck.localScale);
+        const float inset = .032f, seam = .014f, padDepth = .184f;
+        var art = SoftPlayroomArt.Units(deck, "Moulded mat");
+        SoftPlayroomArt.Cushion("Rounded violet foam sole", art, V(0, TreadOffset - .31f, 0),
+            V(width, .426f, length), materials["Frame"], .267f, .098f);
+
+        bool ramp = Vector3.Dot(deck.up, Vector3.up) < .9995f;
+        bool tile = !ramp && Mathf.Min(width, length) >= 3.8f;
+        if (tile)
+            SoftPlayroomArt.Cushion("Butter yellow cushion lining", art, V(0, TreadOffset - .124f, 0),
+                V(width - .084f, .144f, length - .084f), materials["Deck"], .184f, .057f);
+        int columns = tile ? Mathf.CeilToInt(width / 2.72f) : 1;
+        int rows = tile ? Mathf.CeilToInt(length / 2.72f) : 1;
+        float padWidth = (width - inset * 2 + seam) / columns - seam;
+        float padLength = (length - inset * 2 + seam) / rows - seam;
         for (int row = 0; row < rows; row++)
         for (int column = 0; column < columns; column++)
         {
-            Vector3 centre = V((column + .5f) * plateWidth - width * .5f, TreadOffset,
-                (row + .5f) * plateLength - length * .5f);
-            FirstMarksModule("Deck Plate", deck, Divide(centre, deck.localScale), scale);
+            Vector3 centre = V((column + .5f) * (padWidth + seam) - (width + seam) * .5f + inset,
+                TreadOffset - padDepth * .5f, (row + .5f) * (padLength + seam) - (length + seam) * .5f + inset);
+            SoftPlayroomArt.Cushion("Butter EVA cushion", art, centre,
+                V(padWidth, padDepth, padLength), materials["Deck"], tile ? .089f : .238f, tile ? .038f : .069f);
         }
     }
 
-    static void WallBlock(Transform wall, string name, Vector3 position, Vector3 size, Material material)
+    static void Drain(Transform parent, Vector3 position)
     {
-        var obj = Block(name, wall, Vector3.zero, Vector3.one, material, false);
-        Vector3 parentScale = wall.localScale;
-        obj.transform.localPosition = Divide(position, parentScale);
-        obj.transform.localScale = Divide(size, parentScale);
+        var drain = Group("Soft mat drain", parent, position);
+        SoftPlayroomArt.Cushion("Violet drain surround", drain, Vector3.zero,
+            V(1.10f, .042f, .76f), materials["Frame"], .14f, .018f);
+        for (int slot = -2; slot <= 2; slot++)
+            SoftPlayroomArt.Cushion("Drain slot", drain, V(slot * .16f, .025f, 0),
+                V(.089f, .018f, .53f), materials["Rubber"], .043f, .007f);
     }
 
     static void AimWallLamp(Transform wall, Transform lights, Vector3 mountPoint, Vector3 target,
-        Color color, float intensity, float range, bool shadows)
+        Color color, float intensity, float range)
     {
-        var mount = Group("Lamp mount", wall, wall.InverseTransformPoint(mountPoint));
-        mount.localScale = Divide(Vector3.one, wall.lossyScale);
-        var fixture = FirstMarksModule("Wall Lamp", mount, Vector3.zero, V(1.15f, 1.06f, 1));
-        fixture.rotation = Quaternion.LookRotation(target - mountPoint, Vector3.up);
-        Vector3 source = fixture.TransformPoint(V(0, -.065f, .34f));
-        Spot(lights, source, source + fixture.forward, color, intensity, range, 87f, shadows);
+        var mount = SoftPlayroomArt.Units(wall, "Opal night-light mount");
+        mount.position = mountPoint;
+        var cradle = Group("Downward lamp cradle", mount, Vector3.zero);
+        cradle.localRotation = Quaternion.Euler(11, 0, 0);
+        SoftPlayroomArt.Visual("Rounded violet lamp housing", cradle, Vector3.zero, Quaternion.identity,
+            SoftPlayroomArt.LampHousing(), materials["Frame"]);
+        var diffuser = SoftPlayroomArt.Visual("Warm opal diffuser", cradle, V(0, -.052f, .115f),
+            Quaternion.identity, SoftPlayroomArt.Dome(), materials["Opal"]);
+        diffuser.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        Vector3 source = cradle.TransformPoint(V(0, -.1f, .36f));
+        Spot(lights, source, target, color, intensity, range, 86f);
+        var wash = Group("Opal wall spill", lights, source - Vector3.up * .10f).gameObject.AddComponent<Light>();
+        wash.type = LightType.Point;
+        wash.color = color;
+        wash.range = 2.4f;
+        wash.intensity = 1.8f;
     }
 
-    static void Spot(Transform parent, Vector3 at, Vector3 target, Color color, float intensity, float range, float angle, bool shadows = false)
+    static void Spot(Transform parent, Vector3 at, Vector3 target, Color color, float intensity, float range, float angle)
     {
-        var light = Group("Cool wall wash", parent, at).gameObject.AddComponent<Light>();
+        var light = Group("Warm angled beam", parent, at).gameObject.AddComponent<Light>();
         light.type = LightType.Spot; light.transform.rotation = Quaternion.LookRotation(target - at);
         light.color = color; light.intensity = intensity; light.range = range;
         light.spotAngle = angle; light.innerSpotAngle = angle * .62f;
-        light.shadows = shadows ? LightShadows.Soft : LightShadows.None; light.shadowStrength = .8f;
-        light.shadowBias = .08f; light.shadowNormalBias = .25f;
+        light.shadows = LightShadows.None;
     }
 
-    static BoxCollider Barrier(string name, float x, float top, float z, float width, float height, float length, bool bothSides = false)
+    static BoxCollider SwitchbackDivider()
+    {
+        const float length = 18.7f, height = 9.65f, thickness = .86f, backing = .56f;
+        var divider = Wall("Switchback divider", course, V(-16f, ServiceFloor + height * .5f, 33.65f), Vector3.right,
+            length, height, materials["Seam"], thickness);
+        divider.localScale = V(length, height, backing);
+        var collider = divider.GetComponent<BoxCollider>();
+        collider.size = V(1, 1, thickness / backing);
+        divider.GetComponent<MeshFilter>().sharedMesh = SoftPlayroomArt.DividerBacking(divider.localScale);
+
+        var model = SoftPlayroomArt.Units(divider, "Double-sided padded divider");
+        SoftPlayroomArt.Visual("Rolled mint foam rim", model, Vector3.zero, Quaternion.identity,
+            SoftPlayroomArt.DividerRim(length, height, thickness), materials["Partition mint"]);
+
+        const int columns = 4;
+        const float padDepth = .153f, endMargin = .265f;
+        float padWidth = (length - endMargin * 2) / columns;
+        var pad = SoftPlayroomArt.Interlock(padWidth, height - .40f, padDepth, edges: 2 | 8, tallPad: true);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var finish = materials[side < 0 ? "Partition lilac" : "Partition mint"];
+            Quaternion rotation = side < 0 ? Quaternion.Euler(0, 180, 0) : Quaternion.identity;
+            for (int column = 0; column < columns; column++)
+            {
+                float x = -length * .5f + endMargin + (column + .5f) * padWidth;
+                float z = thickness * .5f - padDepth * .5f - .003f;
+                SoftPlayroomArt.Visual(side < 0 ? "Lilac vertical cushion" : "Mint vertical cushion", model,
+                    V(side * x, 0, side * z), rotation, pad, finish);
+            }
+        }
+        return collider;
+    }
+
+    static BoxCollider Barrier(string name, float x, float top, float z, float width, float height, float length)
     {
         var wall = Wall(name, course, V(x, top + height * .5f, z), Vector3.right,
             length, height, materials["Frame"], thickness: width);
-        PanelWall(wall, materials["Room panel 0"], bothSides);
+        PanelWall(wall, materials["Room panel 0"]);
         return wall.GetComponent<BoxCollider>();
-    }
-
-    static void MakeMaterials()
-    {
-        const string folder = FirstMarksArt + "/Materials";
-        materials.Clear();
-        materials["Frame"] = Existing("LabFrame");
-        materials["Steel"] = Existing("LabSteel");
-        materials["Rubber"] = Existing("LabRubber");
-        materials["Cyan"] = Existing("Route cyan");
-        materials["Amber"] = AssetDatabase.LoadAssetAtPath<Material>("Assets/Inkshift/Art/Launch amber.mat");
-        materials["Checkpoint"] = Existing("Checkpoint confirmed");
-        foreach (var pair in materials)
-            if (!pair.Value) throw new InvalidOperationException("Missing material " + pair.Key);
-
-        string wallMaps = FirstMarksArt + "/Textures/wall";
-        var wallTints = new[]
-        {
-            new Color(1.20f, 1.23f, 1.29f), new Color(1.10f, 1.27f, 1.26f),
-            new Color(1.25f, 1.22f, 1.19f), new Color(1.17f, 1.15f, 1.34f)
-        };
-        for (int i = 0; i < wallTints.Length; i++)
-        {
-            string name = i == 0 ? "Blue-grey wall plates" : Scenes[i] + " wall plates";
-            materials["Room panel " + i] = FinishSurface(name, wallMaps, wallTints[i], Vector2.one, .59f, .87f);
-        }
-        materials["Deck"] = FinishSurface("Brushed deck plates", Finishes + "/plate", new Color(.68f, .70f, .74f), Vector2.one, .72f, .85f);
-        materials["Floor"] = FinishSurface("Wet service tiles", Finishes + "/tile", Color.white, Vector2.one, .35f, 1f, clearCoat: true);
-        var shutter = FinishSurface("Shutter steel", Finishes + "/shutter", Color.white, Vector2.one, .56f, 1);
-        var lamp = Lit("Frosted wall lamp", new Color(.64f, .8f, .91f), .31f, 0, null, Vector2.one, false, folder);
-        SetEmission(lamp, new Color(.79f, .9f, 1f), 3.35f);
-        SetEmission(materials["Cyan"], new Color(.035f, .74f, 1f), 2.55f);
-        SetEmission(materials["Amber"], new Color(1f, .28f, .045f), 1.95f);
-        SetEmission(materials["Checkpoint"], new Color(.27f, 1f, .76f), 1.8f);
-        var steel = materials["Steel"];
-        steel.SetFloat("_Metallic", .72f);
-        steel.SetFloat("_Smoothness", .49f);
-        EditorUtility.SetDirty(steel);
-
-        RemapFirstMarksModel("Panel Bay", ("NavyWall", materials["Room panel 0"]), ("Steel", steel), ("DarkSteel", materials["Frame"]));
-        RemapFirstMarksModel("Deck Plate", ("WornDeck", materials["Deck"]), ("Steel", steel));
-        RemapFirstMarksModel("Wall Lamp", ("DarkSteel", materials["Frame"]), ("ColdLamp", lamp));
-        RemapFirstMarksModel("Shutter Slats", ("Shutter", shutter));
-    }
-
-    static void SetEmission(Material material, Color color, float strength)
-    {
-        material.SetColor("_EmissionColor", color * strength);
-        material.EnableKeyword("_EMISSION");
-        material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-        EditorUtility.SetDirty(material);
-    }
-
-    static Material FinishSurface(string name, string maps, Color tint, Vector2 tiling, float normalStrength, float smoothness,
-        bool clearCoat = false)
-    {
-        Texture2D ReadMap(string suffix, TextureImporterType type, bool srgb)
-        {
-            string path = maps + "_" + suffix + ".png";
-            if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
-                throw new InvalidOperationException("Missing texture " + path);
-            if (importer.textureType != type || importer.sRGBTexture != srgb ||
-                importer.wrapMode != TextureWrapMode.Repeat || !importer.mipmapEnabled ||
-                importer.filterMode != FilterMode.Trilinear || importer.anisoLevel != 8 ||
-                importer.textureCompression != TextureImporterCompression.Uncompressed)
-            {
-                importer.textureType = type;
-                importer.sRGBTexture = srgb;
-                importer.wrapMode = TextureWrapMode.Repeat;
-                importer.mipmapEnabled = true;
-                importer.filterMode = FilterMode.Trilinear;
-                importer.anisoLevel = 8;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        }
-
-        var baseMap = ReadMap("base", TextureImporterType.Default, true);
-        var normal = ReadMap("normal", TextureImporterType.NormalMap, false);
-        var packed = ReadMap("metallic_smoothness", TextureImporterType.Default, false);
-        var surface = Lit(name, tint, smoothness, 1f, baseMap, tiling, false, FirstMarksArt + "/Materials");
-        if (clearCoat)
-        {
-            var shader = Shader.Find("Universal Render Pipeline/Complex Lit");
-            if (!shader) throw new InvalidOperationException("The clear-coat shader is unavailable.");
-            surface.shader = shader;
-            surface.SetFloat("_ClearCoat", 1f);
-            surface.SetFloat("_ClearCoatMask", 1f);
-            surface.SetFloat("_ClearCoatSmoothness", 1f);
-            surface.SetTexture("_ClearCoatMap", ReadMap("coat", TextureImporterType.Default, false));
-            surface.EnableKeyword("_CLEARCOATMAP");
-        }
-        surface.SetColor("_BaseColor", tint);
-        surface.SetTexture("_BaseMap", baseMap);
-        surface.SetTextureScale("_BaseMap", tiling);
-        surface.SetTexture("_BumpMap", normal);
-        surface.SetFloat("_BumpScale", normalStrength);
-        surface.SetTexture("_MetallicGlossMap", packed);
-        surface.SetFloat("_Metallic", 1f);
-        surface.SetFloat("_Smoothness", smoothness);
-        surface.SetFloat("_SmoothnessTextureChannel", 0);
-        surface.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-        surface.EnableKeyword("_NORMALMAP");
-        surface.EnableKeyword("_METALLICSPECGLOSSMAP");
-        EditorUtility.SetDirty(surface);
-        return surface;
-    }
-
-    static void RemapFirstMarksModel(string name, params (string Slot, Material Finish)[] materials)
-    {
-        string path = FirstMarksArt + "/Models/" + name + ".fbx";
-        if (AssetImporter.GetAtPath(path) is not ModelImporter importer)
-            throw new InvalidOperationException("Missing model " + path);
-        var current = importer.GetExternalObjectMap();
-        bool changed = false;
-        foreach (var (slot, finish) in materials)
-        {
-            var source = new AssetImporter.SourceAssetIdentifier(typeof(Material), slot);
-            if (current.TryGetValue(source, out var material) && material == finish) continue;
-            importer.AddRemap(source, finish);
-            changed = true;
-        }
-        if (changed) importer.SaveAndReimport();
-    }
-
-    static Material Lit(string name, Color color, float smoothness, float metallic, Texture texture, Vector2 tiling,
-        bool alphaSmoothness, string folder = Art + "/Materials")
-    {
-        string path = folder + "/" + name + ".mat";
-        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (material) return material;
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (!shader) throw new InvalidOperationException("Universal Render Pipeline/Lit shader is unavailable.");
-        material = new Material(shader) { name = name };
-        AssetDatabase.CreateAsset(material, path);
-        material.SetColor("_BaseColor", color); material.SetFloat("_Smoothness", smoothness); material.SetFloat("_Metallic", metallic);
-        material.SetTexture("_BaseMap", texture); material.SetTextureScale("_BaseMap", tiling);
-        material.SetFloat("_SmoothnessTextureChannel", alphaSmoothness ? 1 : 0);
-        if (alphaSmoothness) material.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-        else material.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-        EditorUtility.SetDirty(material);
-        return material;
-    }
-
-    static Material Existing(string name) => AssetDatabase.LoadAssetAtPath<Material>(Art + "/Materials/" + name + ".mat");
-
-    static Mesh BeveledDeck(float width, float length)
-    {
-        string key = Mathf.RoundToInt(width * 100) + "x" + Mathf.RoundToInt(length * 100);
-        if (deckMeshes.TryGetValue(key, out var cached)) return cached;
-        string path = Art + "/Meshes/Deck " + key + ".asset";
-        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (mesh) { deckMeshes[key] = mesh; return mesh; }
-        const int points = 16;
-        const float radius = .05f, corner = .10f, thickness = .48f;
-        float[] y = { thickness * .5f, thickness * .5f - .293f * radius, thickness * .5f - radius,
-            -thickness * .5f + radius, -thickness * .5f + .293f * radius, -thickness * .5f };
-        float[] inset = { radius, .293f * radius, 0, 0, .293f * radius, radius };
-        float[] angles = { 0, Mathf.PI * .25f, Mathf.PI * .5f, Mathf.PI * .5f, Mathf.PI * .75f, Mathf.PI };
-        var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var uv = new List<Vector2>();
-        var top = new List<int>(); var sides = new List<int>();
-        float u = Mathf.Max(2, Mathf.RoundToInt(width / 2.65f)) * .5f;
-        float v = Mathf.Max(2, Mathf.RoundToInt(length / 2.65f)) * .5f;
-        for (int ring = 0; ring < y.Length; ring++)
-        for (int c = 0; c < 4; c++)
-        {
-            float middle = (c + .5f) * Mathf.PI * .5f;
-            float cx = Mathf.Sign(Mathf.Cos(middle)) * (width * .5f - corner);
-            float cz = Mathf.Sign(Mathf.Sin(middle)) * (length * .5f - corner);
-            for (int point = 0; point < 4; point++)
-            {
-                float a = (c + point / 3f) * Mathf.PI * .5f;
-                float nx = Mathf.Cos(a), nz = Mathf.Sin(a);
-                float x = cx + nx * (corner - inset[ring]), z = cz + nz * (corner - inset[ring]);
-                vertices.Add(V(x / width, y[ring] / thickness, z / length));
-                float outward = Mathf.Sin(angles[ring]);
-                normals.Add(V(nx * outward * width, Mathf.Cos(angles[ring]) * thickness,
-                    nz * outward * length).normalized);
-                uv.Add(V2((x / width + .5f) * u, (z / length + .5f) * v));
-            }
-        }
-        int topCenter = vertices.Count; vertices.Add(V(0, .5f, 0)); normals.Add(Vector3.up); uv.Add(V2(u * .5f, v * .5f));
-        int bottomCenter = vertices.Count; vertices.Add(V(0, -.5f, 0)); normals.Add(Vector3.down); uv.Add(V2(u * .5f, v * .5f));
-        int last = (y.Length - 1) * points;
-        for (int i = 0; i < points; i++)
-        {
-            int next = (i + 1) % points;
-            top.AddRange(new[] { topCenter, next, i });
-            for (int ring = 0; ring < y.Length - 1; ring++)
-            {
-                int a = ring * points + i, b = ring * points + next;
-                sides.AddRange(new[] { a, b, a + points, b, b + points, a + points });
-            }
-            sides.AddRange(new[] { bottomCenter, last + i, last + next });
-        }
-        mesh = new Mesh { name = "Beveled deck " + key };
-        mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetUVs(0, uv); mesh.subMeshCount = 2;
-        mesh.SetTriangles(top, 0); mesh.SetTriangles(sides, 1); mesh.RecalculateTangents(); mesh.RecalculateBounds();
-        AssetDatabase.CreateAsset(mesh, path); deckMeshes[key] = mesh;
-        return mesh;
     }
 
     static GameObject Block(string name, Transform parent, Vector3 at, Vector3 scale, Material material, bool collider)
@@ -973,34 +872,6 @@ public static class LabCampaignBuilder
         obj.GetComponent<MeshRenderer>().sharedMaterial = material;
         if (!collider) Object.DestroyImmediate(obj.GetComponent<BoxCollider>());
         return obj;
-    }
-
-    static GameObject Cylinder(string name, Transform parent, Vector3 at, Vector3 scale, Material material)
-    {
-        var obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder); obj.name = name;
-        obj.transform.SetParent(parent, false); obj.transform.localPosition = at; obj.transform.localScale = scale;
-        obj.GetComponent<MeshRenderer>().sharedMaterial = material;
-        Object.DestroyImmediate(obj.GetComponent<Collider>());
-        return obj;
-    }
-
-    static GameObject Module(string name, Transform parent, Vector3 at, Quaternion rotation, Vector3 scale)
-    {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "/Prefabs/" + name + ".prefab");
-        if (!prefab) throw new InvalidOperationException("Missing lab prefab " + name);
-        var obj = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-        obj.transform.localPosition = at; obj.transform.localRotation = rotation; obj.transform.localScale = scale;
-        return obj;
-    }
-
-    static Transform FirstMarksModule(string name, Transform parent, Vector3 position, Vector3 scale)
-    {
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(FirstMarksArt + "/Models/" + name + ".fbx");
-        if (!model) throw new InvalidOperationException("Missing First Marks module " + name);
-        var obj = (GameObject)PrefabUtility.InstantiatePrefab(model, parent);
-        obj.transform.localPosition = position;
-        obj.transform.localScale = scale;
-        return obj.transform;
     }
 
     static Transform Group(string name, Transform parent, Vector3 at)
@@ -1032,8 +903,8 @@ public static class LabCampaignBuilder
         foreach (Transform child in exhibit.transform)
             if (oldDisplay.Contains(child.name)) discard.Add(child.gameObject);
         foreach (var item in discard) Object.DestroyImmediate(item);
-        titleCube.sharedMaterial = Existing("Lab gel amber");
-        titleBall.sharedMaterial = Existing("Lab gel aqua");
+        titleCube.sharedMaterial = materials["Gel cube"];
+        titleBall.sharedMaterial = materials["Gel ball"];
         course = Group("Laboratory display", exhibit.transform, Vector3.zero); platformCount = 0;
         Deck("Exhibit plinth", 3.3f, -.4f, .5f, 6, 8);
         var lab = Group("Laboratory backdrop", null, Vector3.zero);

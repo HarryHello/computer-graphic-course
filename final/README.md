@@ -29,15 +29,15 @@
 
 当前版本使用 Unity URP 光照和阴影。四间实验室使用 Blender 模块与 Unity 材质搭建。课程要求中的自实现 Phong 光照和阴影、Phong / Gouraud 着色切换及网格查看留待后续完成。
 
-## 实验室模型
+## 软胶拼插垫美术
 
-模型源文件包含墙板、顶部桁架、壁灯、管架、管道弯头、卷帘门、排水格栅和平台支架八个可编辑模块。模块保留独立零件、倒角修改器和导出原点。Unity 由预制件引用 FBX 并配置材质。关卡出口的钢制门帘、导轨和上方门箱在场景中组装，门帘及其碰撞体由出口脚本一同抬升。[Blender 源文件](art/InkshiftLabKit.blend) · [FBX 模型](Game/Assets/Inkshift/Art/Lab/Models/) · [预制件](Game/Assets/Inkshift/Art/Lab/Prefabs/)
+四条路线采用 B1「软胶拼插垫」风格。薄荷色墙板由带倒角的实体拼齿拼合，薄紫色拼缝位于墙板下方。第三关隔墙用连续的薄荷绿圆边包住双面的竖向拼板。踏板、窄梁和坡道使用奶油黄 EVA 软垫和厚圆角紫色底座。壁灯采用斜向下的暖白椭圆灯罩，终点采用可升起的浅紫软卷帘。
 
-细化模型时按米编辑，以各集合的 `export origin` 为模块原点。导出时应用修改器、合并模块网格，保留原模型名以及材质槽的名称和顺序，使用 `-Z Forward`、`Y Up`。墙板宽 5.2 米、高 4 米，前表面朝 Blender 的 `-Y`。将导出的 FBX 替换到原路径，保留 Unity 生成的 `.meta` 文件。Unity 导入后按槽名核对预制件的材质，再打开使用该模块的场景检查拼缝、灯具和 Q / E 转向时的视野。
+Unity 的 **Inkshift → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
 
-四关共用 First Marks 样板的墙板、踏板和壁灯，并以不同色调区分实验区。卷帘门嵌在末端墙体中，开启后可以进入门后的前室。踏板和可涂墙使用盒状碰撞体。壁灯斜照行进面，青色和琥珀色灯带标示路线，烘焙的局部反射呈现金属和地砖质感。[样板 Blender 源文件](art/InkshiftFirstMarksBay.blend) · [模块导出脚本](art/export_first_marks_modules.py) · [材质贴图生成脚本](art/generate_lab_finishes.py)
+MiniMax M4 制作了 EVA 和服务地垫的可平铺贴图。每套包括 1K 颜色、切线空间法线和打包的表面贴图。Unity 材质赋予墙板、踏板和服务地垫颜色。[贴图来源](Game/Assets/Inkshift/Art/Soft%20Playroom/Surfaces/SOURCES.md) · [贴图生成脚本](art/generate_b1_surfaces.py) · [Nunito 字体许可](Game/Assets/Inkshift/UI/Fonts/Nunito-OFL.txt)
 
-平台和坡道使用 ambientCG 的 Metal 050 C 磨损铝材，采用 CC0 1.0 授权。项目导入 1K PNG 的颜色和 OpenGL 法线图，将金属度写入 R 通道，并将 `1 − 粗糙度` 写入 A 通道给 Unity URP 读取。钢板拼缝和螺栓来自平台模型。[原始材质下载](https://ambientcg.com/view?id=Metal050C) · [素材授权](https://docs.ambientcg.com/license/) · [项目贴图](Game/Assets/Inkshift/Art/Lab/Finishes/)
+早期金属实验室的可编辑模型保存在 [InkshiftLabKit.blend](art/InkshiftLabKit.blend) 和 [InkshiftFirstMarksBay.blend](art/InkshiftFirstMarksBay.blend)。早期踏板和坡道采用 ambientCG 的 Metal 050 C 磨损铝材，使用 CC0 1.0 授权。[原始材质](https://ambientcg.com/view?id=Metal050C) · [素材授权](https://docs.ambientcg.com/license/)
 
 ## 题目要求
 

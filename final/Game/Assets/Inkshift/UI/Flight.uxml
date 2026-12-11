@@ -3,17 +3,12 @@
     <ui:VisualElement class="interface" picking-mode="Ignore">
         <ui:VisualElement name="titleScreen" class="screen title-screen off">
             <ui:VisualElement class="title-panel">
-                <ui:Label text="PIGMENT TEST FACILITY" class="eyebrow" />
                 <ui:Label text="INKSHIFT" class="hero" />
-                <ui:Label text="Shift form. Follow the test routes." class="tagline" />
-                <ui:VisualElement class="signal-rule" picking-mode="Ignore">
-                    <ui:VisualElement class="signal-amber" picking-mode="Ignore" />
-                    <ui:VisualElement class="signal-cyan" picking-mode="Ignore" />
-                </ui:VisualElement>
+                <ui:Label text="Roll, jump and change shape across four routes." class="tagline" />
                 <ui:VisualElement class="title-actions">
                     <ui:Button name="playButton" text="START RUN" class="action primary" />
                     <ui:Button name="stagesButton" text="SELECT ROUTE" class="action" />
-                    <ui:Button name="quitButton" text="EXIT GAME" class="action" />
+                    <ui:Button name="quitButton" text="EXIT GAME" class="action button-quiet" />
                 </ui:VisualElement>
                 <ui:Label name="titleProgress" class="title-progress" />
                 <ui:VisualElement class="control-notes">
@@ -33,26 +28,34 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="stageHud" class="screen off" picking-mode="Ignore">
-            <ui:VisualElement class="readout hud-left" picking-mode="Ignore">
-                <ui:Label name="routeId" class="eyebrow" picking-mode="Ignore" />
-                <ui:Label name="routeName" class="route-name" picking-mode="Ignore" />
-                <ui:VisualElement name="routePips" class="route-pips" picking-mode="Ignore" />
+            <ui:VisualElement class="hud-left" picking-mode="Ignore">
+                <ui:VisualElement class="route-heading" picking-mode="Ignore">
+                    <ui:VisualElement name="routeGlyph" class="route-glyph" picking-mode="Ignore" />
+                    <ui:Label name="routeName" class="route-name" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="route-meta" picking-mode="Ignore">
+                    <ui:Label name="routeId" class="eyebrow" picking-mode="Ignore" />
+                    <ui:VisualElement name="routePips" class="route-pips" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement class="readout hud-right" picking-mode="Ignore">
+            <ui:VisualElement class="hud-right" picking-mode="Ignore">
                 <ui:VisualElement class="time-row" picking-mode="Ignore">
                     <ui:Label name="timer" text="00:00.0" class="timer" picking-mode="Ignore" />
                     <ui:Button name="pauseButton" text="ESC" tooltip="Pause" class="action pause-button" />
                 </ui:VisualElement>
                 <ui:Label name="retryCount" class="caption" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="hint" class="readout hint off" picking-mode="Ignore">
+            <ui:VisualElement name="hint" class="hint off" picking-mode="Ignore">
                 <ui:Label name="hintTitle" class="eyebrow" picking-mode="Ignore" />
                 <ui:Label name="hintBody" class="hint-body" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement class="readout status" picking-mode="Ignore">
+            <ui:VisualElement class="status" picking-mode="Ignore">
                 <ui:VisualElement class="meter-row" picking-mode="Ignore">
                     <ui:Label name="form" class="form" picking-mode="Ignore" />
-                    <ui:Label name="jumpPips" class="jump-pips" tooltip="Jumps remaining" picking-mode="Ignore" />
+                    <ui:VisualElement name="jumpPips" class="jump-meter" tooltip="Jumps remaining" picking-mode="Ignore">
+                        <ui:VisualElement class="jump-pip-dot" picking-mode="Ignore" />
+                        <ui:VisualElement class="jump-pip-dot" picking-mode="Ignore" />
+                    </ui:VisualElement>
                     <ui:Label name="compass" class="compass" tooltip="Camera heading" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:Label name="checkpoint" class="checkpoint" picking-mode="Ignore" />
@@ -66,7 +69,7 @@
                 <ui:VisualElement name="dialogActions" class="dialog-actions" />
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:Label name="loadError" text="Route unavailable. Check the build profile." class="readout load-error off" picking-mode="Ignore" />
+        <ui:Label name="loadError" text="Route unavailable. Check the build profile." class="load-error off" picking-mode="Ignore" />
         <ui:VisualElement name="blackout" class="screen blackout" picking-mode="Position" />
     </ui:VisualElement>
 </ui:UXML>
