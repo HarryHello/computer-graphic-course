@@ -1,0 +1,11 @@
+{
+    "name": "Inkshift.Editor",
+    "references": [
+        "Inkshift.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

@@ -57,6 +57,8 @@ namespace Inkshift
 
         public void Begin(CommandBuffer commands)
         {
+            if (!Texture.IsCreated() && !Texture.Create())
+                throw new System.InvalidOperationException($"Cannot create shadow map {Texture.name}");
             commands.SetRenderTarget(Texture);
             commands.ClearRenderTarget(true, true, Color.white);
         }
@@ -65,7 +67,12 @@ namespace Inkshift
         {
             foreach (MeshFilter filter in filters)
             {
-                if (onlyVisible && (!filter.gameObject.activeInHierarchy || !filter.GetComponent<MeshRenderer>().enabled))
+                if (!filter || !filter.sharedMesh || filter.sharedMesh.vertexCount == 0)
+                    continue;
+                // The lab explicitly supplies its comparison meshes, independent of URP casting flags.
+                if (onlyVisible && (!filter.gameObject.activeInHierarchy ||
+                    !filter.TryGetComponent(out MeshRenderer renderer) || !renderer.enabled ||
+                    renderer.forceRenderingOff || renderer.shadowCastingMode == ShadowCastingMode.Off))
                     continue;
                 Mesh mesh = filter.sharedMesh;
                 for (int submesh = 0; submesh < mesh.subMeshCount; submesh++)

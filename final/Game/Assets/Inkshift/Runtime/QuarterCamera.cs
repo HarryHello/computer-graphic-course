@@ -135,16 +135,40 @@ namespace Inkshift
                 position = Vector3.Lerp(position, focus + orbit * new Vector3(0f, 3.3f, -5.7f * pullBack), blend);
                 look = Vector3.Lerp(look, focus + orbit * new Vector3(0f, .5f, 1.15f), blend);
             }
-            if (framingWall)
-            {
-                Bounds clearance = framingWall.bounds;
-                clearance.Expand(.6f);
-                Vector3 anchor = target.transform.position;
-                Vector3 offset = position - anchor;
-                if (clearance.IntersectRay(new Ray(anchor, offset), out float hit) && hit < offset.magnitude)
-                    position.x = anchor.x < clearance.center.x ? clearance.min.x : clearance.max.x;
-            }
+            if (framingWall && framingWall.enabled && framingWall.gameObject.activeInHierarchy)
+                position = ClearWall(framingWall, target.transform.position, position);
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(look - position, Vector3.up));
+        }
+
+        internal static Vector3 ClearWall(BoxCollider wall, Vector3 anchor, Vector3 position)
+        {
+            // Measure in metres along the wall axes, including rotated/scaled partitions.
+            Transform frame = wall.transform;
+            Vector3 centre = frame.TransformPoint(wall.center);
+            Vector3 half = Vector3.Scale(wall.size, frame.lossyScale) * .5f;
+            Vector3 normal = Mathf.Abs(half.x) < Mathf.Abs(half.z) ? frame.right : frame.forward;
+            float thickness = Mathf.Min(Mathf.Abs(half.x), Mathf.Abs(half.z));
+            float width = Mathf.Max(Mathf.Abs(half.x), Mathf.Abs(half.z));
+            float side = Vector3.Dot(anchor - centre, normal);
+            if (Mathf.Abs(side) <= thickness)
+                return position;
+
+            normal *= Mathf.Sign(side);
+            float start = Mathf.Abs(side);
+            float end = Vector3.Dot(position - centre, normal);
+            float clearance = thickness + .3f;
+            if (end >= clearance || end >= start)
+                return position;
+
+            // Fade out near the ends and above the wall. Starting in the safety
+            // margin alone must never push a camera looking away from the wall.
+            float t = Mathf.InverseLerp(start, end, thickness);
+            Vector3 crossing = Vector3.Lerp(anchor, position, t) - centre;
+            float along = Mathf.Abs(Vector3.Dot(crossing, Vector3.Cross(frame.up, normal)));
+            float above = Mathf.Abs(Vector3.Dot(crossing, frame.up));
+            float outside = Mathf.Max(along - width, above - Mathf.Abs(half.y));
+            float weight = Mathf.SmoothStep(1f, 0f, outside / .6f);
+            return position + normal * ((Mathf.Min(start, clearance) - end) * weight);
         }
     }
 }

@@ -269,8 +269,9 @@ public static partial class LabCampaignBuilder
     static void PlaceWallPanels(Transform wall, Material panelFinish, int side)
     {
         Vector3 size = wall.localScale;
-        int columns = Mathf.Max(1, Mathf.RoundToInt(size.x / 4.8f));
-        int rows = Mathf.Max(1, Mathf.RoundToInt(size.y / 3.65f));
+        bool painted = panelFinish.IsKeywordEnabled("_WALL_ART");
+        int columns = painted ? 1 : Mathf.Max(1, Mathf.RoundToInt(size.x / 4.8f));
+        int rows = painted ? 1 : Mathf.Max(1, Mathf.RoundToInt(size.y / 3.65f));
         float width = size.x / columns, height = size.y / rows;
         var skin = SoftPlayroomArt.Units(wall, side > 0 ? "Front foam panels" : "Reverse foam panels");
         Quaternion rotation = side > 0 ? Quaternion.identity : Quaternion.Euler(0, 180, 0);

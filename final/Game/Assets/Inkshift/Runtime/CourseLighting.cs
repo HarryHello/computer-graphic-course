@@ -68,6 +68,8 @@ namespace Inkshift
 
         void LateUpdate()
         {
+            if (shadows && !shadowMap.Texture.IsCreated())
+                shadowDirty = refresh = true;
             if (!refresh || specimen == null)
                 return;
             refresh = false;

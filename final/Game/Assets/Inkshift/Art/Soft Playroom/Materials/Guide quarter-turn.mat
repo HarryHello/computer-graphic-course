@@ -124,6 +124,7 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
+    - _WallArtRect: {r: 0.00253664036, g: 0.000563697858, b: 0.496899662, a: 0.463923337}
     - _BaseColor: {r: 0.6745098, g: 0.8784314, b: 0.7607843, a: 1}
     - _Color: {r: 0.6745098, g: 0.8784314, b: 0.7607843, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}

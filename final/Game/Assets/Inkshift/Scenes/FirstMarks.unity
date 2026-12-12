@@ -2928,9 +2928,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2dd99907a28f5494d8045f98f195f89c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.StageZone
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.StageZone
   flow: {fileID: 2078681849}
-  kind: 1
+  kind: 0
   checkpointOrder: 2
   spawn: {fileID: 695250798}
   exitDoor: {fileID: 0}
@@ -3901,7 +3901,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e6fd986570734869b482ed33713bd92, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.PlayroomLighting
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.PlayroomLighting
   shadowShader: {fileID: 4800000, guid: a00bc2e88e03242cda068717d1c31f69, type: 3}
   roomBounds:
     m_Center: {x: 6.5, y: 2.65, z: 30.240002}
@@ -4188,7 +4188,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9e1a1f8d7da504f6ab693f7e849984d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.LabWalls
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.LabWalls
   viewingCamera: {fileID: 1144354859}
   walls:
   - {fileID: 88017952}
@@ -10001,9 +10001,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2dd99907a28f5494d8045f98f195f89c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.StageZone
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.StageZone
   flow: {fileID: 2078681849}
-  kind: 2
+  kind: 1
   checkpointOrder: 0
   spawn: {fileID: 0}
   exitDoor: {fileID: 1052883244}
@@ -27441,9 +27441,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2dd99907a28f5494d8045f98f195f89c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.StageZone
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.StageZone
   flow: {fileID: 2078681849}
-  kind: 3
+  kind: 2
   checkpointOrder: 0
   spawn: {fileID: 0}
   exitDoor: {fileID: 0}
@@ -29758,7 +29758,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ac8d97799a09347f48b8b334e6d92c58, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.LabExitDoor
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.LabExitDoor
   shutter: {fileID: 975801441}
   stagingPoint: {fileID: 1584364822}
   interiorPoint: {fileID: 1376660951}
@@ -32078,7 +32078,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 318b2cfff4b2249de86c2d2a97725736, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.QuarterCamera
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.QuarterCamera
   target: {fileID: 1619836104}
   distance: 6.9
   height: 5.9
@@ -38191,9 +38191,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2dd99907a28f5494d8045f98f195f89c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.StageZone
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.StageZone
   flow: {fileID: 2078681849}
-  kind: 1
+  kind: 0
   checkpointOrder: 1
   spawn: {fileID: 1821866267}
   exitDoor: {fileID: 0}
@@ -47584,18 +47584,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 2027772043039823443, guid: a86f84f9a05524d479652379dbdb3e15, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: e4c47ab4f45254ae8bed361b82fb1e51, type: 2}
     - target: {fileID: 4619187527346933187, guid: a86f84f9a05524d479652379dbdb3e15, type: 3}
       propertyPath: view
       value: 
       objectReference: {fileID: 1144354855}
-    - target: {fileID: 5039254155261298510, guid: a86f84f9a05524d479652379dbdb3e15, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: a3fe794fa07224458bdd992c9ec21aa8, type: 2}
     - target: {fileID: 5360168433067553425, guid: a86f84f9a05524d479652379dbdb3e15, type: 3}
       propertyPath: m_Name
       value: Player
@@ -47659,7 +47651,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 81dfb0e9d1e4843bb90502b328dc523d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.ShapeMotor
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.ShapeMotor
 --- !u!4 &1619836105 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6527848316915212176, guid: a86f84f9a05524d479652379dbdb3e15, type: 3}
@@ -49958,9 +49950,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2dd99907a28f5494d8045f98f195f89c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.StageZone
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.StageZone
   flow: {fileID: 2078681849}
-  kind: 1
+  kind: 0
   checkpointOrder: 3
   spawn: {fileID: 1563496521}
   exitDoor: {fileID: 0}
@@ -51318,7 +51310,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 10514ad7d5a2345a39b4c6912470babe, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.PaintTrail
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.PaintTrail
   player: {fileID: 1619836104}
   inkMaterial: {fileID: 2100000, guid: 28a6d530982e64b8a996f9a6257d24b6, type: 2}
   flowShader: {fileID: 4800000, guid: 108f82727a4af4223951397fb55e8956, type: 3}
@@ -58308,7 +58300,7 @@ GameObject:
   - component: {fileID: 2014165828}
   m_Layer: 0
   m_Name: Route Guide (ordered test anchors)
-  m_TagString: Untagged
+  m_TagString: EditorOnly
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -59941,14 +59933,6 @@ PrefabInstance:
       propertyPath: deathHeight
       value: -6.8
       objectReference: {fileID: 0}
-    - target: {fileID: 2917079544758254553, guid: e7a4dccdfd50b4c3f9f9e1f59a0062f4, type: 3}
-      propertyPath: cues.Array.size
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 2917079544758254553, guid: e7a4dccdfd50b4c3f9f9e1f59a0062f4, type: 3}
-      propertyPath: 'cues.Array.data[8]'
-      value: 
-      objectReference: {fileID: 8300000, guid: bed1514ba9f8848a183d1fdeaac48691, type: 3}
     - target: {fileID: 4462772540995669447, guid: e7a4dccdfd50b4c3f9f9e1f59a0062f4, type: 3}
       propertyPath: m_Name
       value: Flight Systems
@@ -59968,7 +59952,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a7eed1ef1d3ed42a3acf2641d2810640, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.GameFlow
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.GameFlow
 --- !u!1 &2081647804
 GameObject:
   m_ObjectHideFlags: 0

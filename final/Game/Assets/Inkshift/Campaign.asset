@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b412c48eb431d48e4b3406506a983a5b, type: 3}
   m_Name: Campaign
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.Campaign
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.Campaign
   menuScene: InkshiftTitle
   stages:
   - Id: first-marks
@@ -26,7 +26,7 @@ MonoBehaviour:
     Scene: QuarterTurn
     Title: Quarter Turn
     Focus: FOUR HEADINGS   /   TURNING
-  - Id: cloudline
-    Scene: Cloudline
+  - Id: transfer-wing
+    Scene: TransferWing
     Title: Transfer Wing
     Focus: FULL ROUTE   /   RISING PLATFORMS

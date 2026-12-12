@@ -17,12 +17,12 @@
 
 每关有三个检查点。角色掉到服务地面后会溅出胶滴，地上的凝胶逐渐破开、收缩并消失。复活时保留原形态，回到最近的检查点或起点，镜头朝向下一段主路线。按 R 可以直接重试。暂停菜单中的 **Restart Route** 会重开整关。
 
-抵达出口后，角色在卷帘门前停下，等门升起后滚进门内。结算显示用时、重试次数及最快纪录提示。选择 **Next Route** 后画面淡入黑场，再进入下一关。最后一关的主按钮返回标题。旧版通关进度继续用于解锁关卡，四条新路线的最快用时重新记录在本机。
+抵达出口后，角色在卷帘门前停下，等门升起后滚进门内。结算显示用时、重试次数及最快纪录提示。选择 **Next Route** 后画面淡入黑场，再进入下一关。最后一关的主按钮返回标题。每条路线在本机保存最快用时，首次通关解锁下一条路线。
 
 ## 项目结构
 
 - 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。代码维护优先级和验证方法见[技术债清单](TECH_DEBT.md)。
-- 六个场景包括标题、四个关卡和 Rendering Lab。**Transfer Wing** 对应 `Cloudline.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
+- 六个场景包括标题、四个关卡和 Rendering Lab。**Transfer Wing** 对应 `TransferWing.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
 - 关卡顺序、场景名、标题和选关页的练习重点统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
 - 关卡布局定义踏板、坡道、检查点和出口。房间生成器负责墙板、壁灯和阴影投射物。各场景的 **Route Markers** 包含检查点和终点。[路线布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs) · [房间生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Room.cs)
 
@@ -49,7 +49,7 @@
 
 从标题菜单选择 **Rendering Lab**。选中 **Sphere**，保持机位和灯光方向不变，即可对照 Phong 逐像素计算与 Gouraud 逐顶点计算的高光。调整 **Light direction** 可以观察阴影随光源转动，**Shadows** 用于对比开启和关闭的画面。拖动观察台可环绕模型，滚轮可拉近或拉远。
 
-选择 **Trestle** 查看 Blender 导入的 FBX 平台支架。**Triangle mesh** 显示渲染模型的三角边，面板列出原始网格的顶点和三角形数量。**UV checker** 显示模型的 UV 分布，常态下展台和模型使用 B1 的 EVA 颜色贴图。[Blender 模块](art/InkshiftLabKit.blend) · [导入模型](Game/Assets/Inkshift/Art/Lab/Models/PlatformTrestle.fbx)
+选择 **Trestle** 查看 Blender 导入的 FBX 平台支架。**Triangle mesh** 显示渲染模型的三角边，面板列出原始网格的顶点和三角形数量。**UV checker** 显示模型的 UV 分布，常态下展台和模型使用 B1 的 EVA 颜色贴图。[Blender 模块](art/InkshiftLabKit.blend) · [导入模型](Game/Assets/Inkshift/Art/Rendering%20Lab/PlatformTrestle.fbx)
 
 演示场景与正式路线共用 Phong 漫反射、反射向量高光和阴影图绘制。编辑器内可用 **Inkshift → Rebuild rendering lab** 重建展示场景。[演示着色器](Game/Assets/Inkshift/Art/Shaders/Course%20Surface.shader) · [阴影图绘制](Game/Assets/Inkshift/Runtime/CourseShadowMap.cs)
 

@@ -7,6 +7,7 @@ Shader "Hidden/Inkshift/Paint Flow"
 
     SubShader
     {
+        Tags { "RenderPipeline" = "UniversalPipeline" }
         Cull Off
         ZWrite Off
         ZTest Always
@@ -15,11 +16,26 @@ Shader "Hidden/Inkshift/Paint Flow"
         {
             HLSLPROGRAM
             #pragma target 3.0
-            #pragma vertex vert_img
+            #pragma vertex Vertex
             #pragma fragment Fragment
-            #include "UnityCG.cginc"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            sampler2D _MainTex;
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            Varyings Vertex(float3 positionOS : POSITION, float2 uv : TEXCOORD0)
+            {
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(positionOS);
+                output.uv = uv;
+                return output;
+            }
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
             float4 _MainTex_TexelSize;
             float4 _Surface; // Size in metres, downhill flow in UV units per second.
             float4 _Segment; // Start and end in surface UV space.
@@ -28,7 +44,7 @@ Shader "Hidden/Inkshift/Paint Flow"
 
             float3 Field(float2 uv)
             {
-                return tex2D(_MainTex, uv).rgb;
+                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).rgb;
             }
 
             float2 Flux(float3 current, float3 neighbor)
@@ -36,7 +52,7 @@ Shader "Hidden/Inkshift/Paint Flow"
                 return (neighbor.rg - current.rg) * max(current.b, neighbor.b);
             }
 
-            float4 Fragment(v2f_img input) : SV_Target
+            float4 Fragment(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
                 float2 metres = uv * _Surface.xy;

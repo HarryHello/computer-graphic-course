@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 365a6770e6d0c48f0a1af22ae17b94bc, type: 2}
+  - {fileID: 2100000, guid: e4c47ab4f45254ae8bed361b82fb1e51, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -188,7 +188,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 377a3dce8d4db40b984a4426ae6e8b4a, type: 2}
+  - {fileID: 2100000, guid: a3fe794fa07224458bdd992c9ec21aa8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -307,7 +307,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 81dfb0e9d1e4843bb90502b328dc523d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.ShapeMotor
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.ShapeMotor
   cube: {fileID: 5185051759579418610}
   sphere: {fileID: 268213471620509693}
   view: {fileID: 0}
@@ -329,7 +329,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d14bb9fa6709d4e799a260afc5077ca4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.JellyVisuals
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.JellyVisuals
   elasticPose: {fileID: 3801243378290631489}
   airSpin: {fileID: 8785266060474378040}
 --- !u!1 &8591092939626527704

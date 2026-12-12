@@ -28,10 +28,12 @@ public static partial class LabCampaignBuilder
     static readonly List<Vector3> route = new();
 
     [MenuItem("Inkshift/Rebuild laboratory campaign (all scenes)")]
-    public static void RebuildCampaign() => Rebuild(true, Layouts.Keys.ToArray());
-
-    [MenuItem("Inkshift/Rebuild remaining laboratory routes and title")]
-    public static void RebuildRemainingRoutes() => Rebuild(true, Layout.Slipstream, Layout.QuarterTurn, Layout.TransferWing);
+    public static void RebuildCampaign()
+    {
+        Rebuild(true, Layouts.Keys.ToArray());
+        ValidateBuildScenes();
+        SoftPlayroomArt.PruneMeshes();
+    }
 
     [MenuItem("Inkshift/Rebuild route/First Marks")]
     public static void RebuildFirstMarks() => Rebuild(false, Layout.FirstMarks);
@@ -101,7 +103,7 @@ public static partial class LabCampaignBuilder
         foreach (var stage in stages) BuildStage(stage.Layout, stage.Stage, stage.Path);
         if (title) BuildTitle(titlePath);
         AssetDatabase.SaveAssets();
-        Debug.Log("Selected laboratory scenes rebuilt and saved. Use Inkshift/Validate build scenes for checks.");
+        Debug.Log("Selected laboratory scenes rebuilt and saved.");
     }
 
     static void BuildStage(Layout style, int stageIndex, string path)
@@ -113,7 +115,7 @@ public static partial class LabCampaignBuilder
         var ink = Object.FindFirstObjectByType<PaintTrail>();
         if (!flow || !player || !camera || !ink)
             throw new InvalidOperationException(scene.name + " is missing its shared gameplay objects.");
-        ConfigureLook(player, camera, ink, style);
+        ConfigureCamera(camera, style);
         var keep = new HashSet<GameObject> { flow.transform.root.gameObject, player.transform.root.gameObject,
             camera.transform.root.gameObject, ink.transform.root.gameObject };
         foreach (var root in scene.GetRootGameObjects())
@@ -123,6 +125,7 @@ public static partial class LabCampaignBuilder
         course = Group("Course", null, Vector3.zero);
         markers = Group("Route Markers", null, Vector3.zero);
         guide = Group(GuideName, null, Vector3.zero);
+        guide.tag = "EditorOnly";
         guideIndex = platformCount = checkpointCount = 0;
         route.Clear();
         var layout = Layouts[style];
@@ -133,7 +136,6 @@ public static partial class LabCampaignBuilder
         properties.FindProperty("startAsBall").boolValue = false;
         properties.FindProperty("deathHeight").floatValue = ServiceFloor - 2f;
         properties.ApplyModifiedPropertiesWithoutUndo();
-        BindShutterAudio(flow.GetComponent<FeedbackAudio>());
         BoxCollider divider = null;
         switch (style)
         {
@@ -145,8 +147,7 @@ public static partial class LabCampaignBuilder
         Vector3 exit = layout.Exit;
         Exit(exit, arrivesBall: style == Layout.Slipstream);
         BuildRoom(lab, camera.transform, layout.CentreX, layout.HalfWidth, -10f, exit.z - .02f, style, exit, divider, player.transform);
-        ValidateAnchors(guide);
-        AddJumpMarkers();
+        ValidateAnchors(guide, createMarkers: true);
         float distance = 0;
         for (int i = 1; i < route.Count; i++) distance += Vector3.Distance(route[i - 1], route[i]);
         Debug.Log($"{scene.name}: {platformCount} traversable surfaces, {checkpointCount} checkpoints, " +
@@ -156,26 +157,8 @@ public static partial class LabCampaignBuilder
             throw new InvalidOperationException("Could not save " + scene.name + ".");
     }
 
-    static void ConfigureLook(ShapeMotor player, QuarterCamera camera, PaintTrail ink, Layout style)
+    static void ConfigureCamera(QuarterCamera camera, Layout style)
     {
-        var motor = new SerializedObject(player);
-        var cube = (Transform)motor.FindProperty("cube").objectReferenceValue;
-        var sphere = (Transform)motor.FindProperty("sphere").objectReferenceValue;
-        Material amber = materials["Gel cube"], aqua = materials["Gel ball"];
-        Material wet = materials["Ink"];
-        if (!cube || !sphere || !amber || !aqua || !wet) throw new InvalidOperationException("Missing laboratory player or paint material.");
-        foreach (var renderer in cube.GetComponentsInChildren<MeshRenderer>(true))
-        {
-            renderer.sharedMaterial = amber;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
-        }
-        foreach (var renderer in sphere.GetComponentsInChildren<MeshRenderer>(true))
-        {
-            renderer.sharedMaterial = aqua;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
-        }
-        var paint = new SerializedObject(ink); paint.FindProperty("inkMaterial").objectReferenceValue = wet;
-        paint.ApplyModifiedPropertiesWithoutUndo();
         var framing = new SerializedObject(camera);
         bool wideView = style is Layout.Slipstream or Layout.TransferWing;
         framing.FindProperty("distance").floatValue = wideView ? 7.5f : 6.9f;
@@ -368,7 +351,7 @@ public static partial class LabCampaignBuilder
     static void Way(float x, float y, float z, int heading, bool ball, int jumps, string action)
     {
         var item = Group($"{++guideIndex:00} | {(ball ? "BALL" : "CUBE")} | H{heading} | J{jumps} | {action}",
-            guide, V(x, y + .08f, z));
+            guide, V(x, y + GuideHeight, z));
         item.rotation = Quaternion.Euler(0, heading * 90, 0);
         route.Add(V(x, y, z));
     }
@@ -391,17 +374,6 @@ public static partial class LabCampaignBuilder
         var art = SoftPlayroomArt.Visual(launch ? "Launch arrow" : "Route arrow", markers, position + Vector3.up * .015f,
             direction, arrow, materials[launch ? "Amber" : "Cyan"]);
         art.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-    }
-
-    static void BindShutterAudio(FeedbackAudio audio)
-    {
-        if (!audio) throw new InvalidOperationException("FeedbackAudio was not found on the game flow object.");
-        var s = new SerializedObject(audio); var cues = s.FindProperty("cues");
-        if (cues.arraySize < 9) cues.arraySize = 9;
-        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Inkshift/Art/Audio/Shutter.wav");
-        if (!clip) throw new InvalidOperationException("The shutter audio clip has not been imported.");
-        cues.GetArrayElementAtIndex(8).objectReferenceValue = clip;
-        s.ApplyModifiedPropertiesWithoutUndo();
     }
 
     static void PlaceDeckPlates(Transform deck, float width, float length)
@@ -485,7 +457,6 @@ public static partial class LabCampaignBuilder
         var obj = new GameObject(name).transform; obj.SetParent(parent, false); obj.localPosition = at; return obj;
     }
 
-    static Vector3 Divide(Vector3 value, Vector3 divisor) => V(value.x / divisor.x, value.y / divisor.y, value.z / divisor.z);
     static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
     static Vector2 V2(float x, float y) => new Vector2(x, y);
 
@@ -503,12 +474,8 @@ public static partial class LabCampaignBuilder
         if (!titleCube || !titleBall) throw new InvalidOperationException("Title scene is missing a shape exhibit.");
         var keep = new HashSet<GameObject> { exhibit.transform.root.gameObject, camera.transform.root.gameObject, gameFlow.transform.root.gameObject };
         foreach (var root in scene.GetRootGameObjects()) if (!keep.Contains(root)) Object.DestroyImmediate(root);
-        var discard = new List<GameObject>();
-        var oldDisplay = new HashSet<string> { "Far pier", "Display plinth", "Route arrow", "Laboratory display",
-            "Exhibit plinth", "Edge light", "Steel underframe", "PlatformTrestle", "Support pier", "Damp patch" };
-        foreach (Transform child in exhibit.transform)
-            if (oldDisplay.Contains(child.name)) discard.Add(child.gameObject);
-        foreach (var item in discard) Object.DestroyImmediate(item);
+        var display = exhibit.transform.Find("Laboratory display");
+        if (display) Object.DestroyImmediate(display.gameObject);
         titleCube.sharedMaterial = materials["Gel cube"];
         titleBall.sharedMaterial = materials["Gel ball"];
         course = Group("Laboratory display", exhibit.transform, Vector3.zero); platformCount = 0;
@@ -520,37 +487,4 @@ public static partial class LabCampaignBuilder
             throw new InvalidOperationException("Could not save " + scene.name + ".");
     }
 
-    // Marks suggested edge positions, so a test follows the route from edge to edge rather than jumping from pad centres.
-    static void AddJumpMarkers()
-    {
-        for (int i = 1; i < guide.childCount; i++)
-        {
-            var destination = guide.GetChild(i); var previous = guide.GetChild(i - 1);
-            if (!(destination.name.Contains(" | J1 | ") || destination.name.Contains(" | J2 | "))) continue;
-            if (!FloorAt(previous, out var startFloor) || !FloorAt(destination, out var endFloor)) continue;
-            if (startFloor == endFloor) continue;
-            Vector3 direction = destination.position - previous.position; direction.y = 0;
-            if (direction.sqrMagnitude < .01f) continue;
-            direction.Normalize();
-            Vector3 takeoff = EdgePoint(startFloor.bounds, previous.position, direction, .36f);
-            Vector3 landing = EdgePoint(endFloor.bounds, destination.position, -direction, .36f);
-            takeoff.y = previous.position.y; landing.y = destination.position.y;
-            var takeoffMarker = Group("TAKEOFF (approach edge before jumping)", destination, Vector3.zero); takeoffMarker.position = takeoff;
-            var landingMarker = Group("LANDING (aim inside edge)", destination, Vector3.zero); landingMarker.position = landing;
-            float gap = Vector2.Distance(V2(takeoff.x, takeoff.z), V2(landing.x, landing.z));
-            float rise = landing.y - takeoff.y;
-            float suggestedLimit = destination.name.Contains(" | J2 | ") ? 5.7f : 4.0f;
-            if (gap > suggestedLimit || rise > 1.3f)
-                Debug.LogWarning($"Review {destination.name}: {gap:F2} m between inset markers, rise {rise:F2} m.", destination);
-        }
-    }
-
-    static Vector3 EdgePoint(Bounds bounds, Vector3 origin, Vector3 direction, float inset)
-    {
-        float x = direction.x > .001f ? (bounds.max.x - origin.x) / direction.x :
-            direction.x < -.001f ? (bounds.min.x - origin.x) / direction.x : float.PositiveInfinity;
-        float z = direction.z > .001f ? (bounds.max.z - origin.z) / direction.z :
-            direction.z < -.001f ? (bounds.min.z - origin.z) / direction.z : float.PositiveInfinity;
-        return origin + direction * Mathf.Max(0, Mathf.Min(x, z) - inset);
-    }
 }

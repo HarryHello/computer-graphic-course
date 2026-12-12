@@ -18,29 +18,10 @@ public static partial class LabCampaignBuilder
         if (guides.Length != 1)
             throw new InvalidOperationException($"{scene.name}: expected one {GuideName}, found {guides.Length}.");
         Transform routeGuide = guides[0].transform;
+        if (!routeGuide.CompareTag("EditorOnly"))
+            throw new InvalidOperationException($"{scene.name}: {GuideName} must be EditorOnly.");
         ValidateAnchors(routeGuide);
         Debug.Log($"{scene.name}: validated {routeGuide.childCount} route anchors.");
-    }
-
-    static void ValidateAnchors(Transform routeGuide)
-    {
-        string sceneName = routeGuide.gameObject.scene.name;
-        if (routeGuide.childCount == 0)
-            throw new InvalidOperationException($"{sceneName}: the route guide is empty.");
-        Physics.SyncTransforms();
-        foreach (Transform waypoint in routeGuide)
-            if (!FloorAt(waypoint, out _))
-                throw new InvalidOperationException($"{sceneName}/{waypoint.name}: no supporting surface at {waypoint.position}.");
-    }
-
-    static bool FloorAt(Transform waypoint, out BoxCollider floor)
-    {
-        var hits = Physics.RaycastAll(waypoint.position + Vector3.up * 2, Vector3.down, 3f, 1, QueryTriggerInteraction.Ignore);
-        // An additively loaded room may have a platform directly under this room's missing floor.
-        var nearest = hits.Where(hit => hit.collider.gameObject.scene == waypoint.gameObject.scene)
-                          .OrderBy(hit => hit.distance).FirstOrDefault();
-        floor = nearest.collider as BoxCollider;
-        return floor && nearest.normal.y > .65f;
     }
 
     [MenuItem("Inkshift/Validate build scenes")]
@@ -50,6 +31,7 @@ public static partial class LabCampaignBuilder
             throw new InvalidOperationException("Stop Play mode before validating build scenes.");
 
         Campaign campaign = LoadCampaign(out _);
+        ValidatePrefabs();
         string[] enabled = EditorBuildSettings.scenes.Where(entry => entry.enabled).Select(entry => entry.path).ToArray();
         string title = ScenePath(campaign.MenuScene);
         if (enabled.FirstOrDefault() != title)
@@ -99,67 +81,236 @@ public static partial class LabCampaignBuilder
         return matches[0];
     }
 
-    static void CheckReferences(SerializedObject component, params string[] fields)
+    static string Location(SerializedObject owner)
     {
-        var target = (Component)component.targetObject;
-        string path = $"{target.gameObject.scene.name}/{target.name}";
+        var target = (Component)owner.targetObject;
+        string scene = target.gameObject.scene.name ?? AssetDatabase.GetAssetPath(target);
+        return $"{scene}/{target.name} ({target.GetType().Name})";
+    }
+
+    static SerializedProperty Field(SerializedObject owner, string path) =>
+        owner.FindProperty(path) ?? throw new InvalidOperationException($"{Location(owner)}: unknown field {path}.");
+
+    internal static void CheckReferences(SerializedObject owner, params string[] fields)
+    {
+        void Check(SerializedProperty property)
+        {
+            if (property.propertyType != SerializedPropertyType.ObjectReference || !property.objectReferenceValue)
+                throw new InvalidOperationException($"{Location(owner)}: missing reference {property.propertyPath}.");
+        }
+
         foreach (string field in fields)
         {
-            var property = component.FindProperty(field);
-            if (property.isArray)
+            var property = Field(owner, field);
+            if (!property.isArray)
             {
-                if (property.arraySize == 0)
-                    throw new InvalidOperationException($"{path}: empty {field}.");
-                for (int i = 0; i < property.arraySize; i++)
-                    if (!property.GetArrayElementAtIndex(i).objectReferenceValue)
-                        throw new InvalidOperationException($"{path}: missing {field}[{i}] reference.");
+                Check(property);
+                continue;
             }
-            else if (!property.objectReferenceValue)
-                throw new InvalidOperationException($"{path}: missing {field} reference.");
+            if (property.arraySize == 0)
+                throw new InvalidOperationException($"{Location(owner)}: empty {field}.");
+            for (int i = 0; i < property.arraySize; i++)
+                Check(property.GetArrayElementAtIndex(i));
         }
     }
 
-    static void ValidatePlayroom(Scene scene, Campaign campaign, int stage)
+    static void Expect(SerializedObject owner, string field, UnityEngine.Object expected)
+    {
+        if (!expected || Field(owner, field).objectReferenceValue != expected)
+            throw new InvalidOperationException($"{Location(owner)}: incorrect {field}, expected {expected}.");
+    }
+
+    static void ValidatePrefabs()
+    {
+        T Prefab<T>(string name) where T : Component
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Inkshift/{name}.prefab");
+            if (!prefab || !prefab.TryGetComponent(out T component))
+                throw new InvalidOperationException($"{name}.prefab: missing {typeof(T).Name}.");
+            return component;
+        }
+
+        ValidateAudio(Prefab<FeedbackAudio>("Flight Systems"));
+        ValidatePlayer(Prefab<ShapeMotor>("Player"));
+    }
+
+    static void ValidateAudio(FeedbackAudio audio)
+    {
+        var binding = new SerializedObject(audio);
+        CheckReferences(binding, "cues");
+        var cues = Field(binding, "cues");
+        if (!audio.TryGetComponent(out AudioSource source) || !source.enabled ||
+            cues.arraySize != Enum.GetValues(typeof(SoundCue)).Length)
+            throw new InvalidOperationException($"{Location(binding)}: expected an AudioSource and one clip per SoundCue.");
+        var shutter = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Inkshift/Art/Audio/Shutter.wav");
+        Expect(binding, $"cues.Array.data[{(int)SoundCue.Shutter}]", shutter);
+    }
+
+    static void ValidatePlayer(ShapeMotor player)
+    {
+        var motor = new SerializedObject(player);
+        if (!player.TryGetComponent(out JellyVisuals jelly) || !jelly.enabled ||
+            !player.TryGetComponent(out Rigidbody _) || !player.TryGetComponent(out SphereCollider sphere) ||
+            !sphere.enabled || sphere.isTrigger || (Field(motor, "surfaces").intValue & 1) == 0)
+            throw new InvalidOperationException($"{Location(motor)}: missing player physics or jelly visuals.");
+        CheckReferences(new SerializedObject(jelly), "elasticPose", "airSpin");
+        CheckReferences(motor, "cube", "sphere");
+
+        void Gel(string field, string finish)
+        {
+            var shape = (Transform)Field(motor, field).objectReferenceValue;
+            var renderer = shape.GetComponentInChildren<MeshRenderer>(true);
+            if (!shape.IsChildOf(player.transform) || !renderer || !renderer.enabled ||
+                !renderer.TryGetComponent(out MeshFilter mesh) || !mesh.sharedMesh ||
+                !renderer.sharedMaterial || renderer.sharedMaterial.name != finish)
+                throw new InvalidOperationException($"{Location(motor)}: expected {field} mesh with {finish}.");
+        }
+        Gel("cube", "Tangerine jelly");
+        Gel("sphere", "Aquamarine jelly");
+    }
+
+    internal static void ValidatePlayroom(Scene scene, Campaign campaign, int stage)
     {
         GameFlow flow = RequiredComponent<GameFlow>(scene);
         var binding = new SerializedObject(flow);
-        if (binding.FindProperty("campaign").objectReferenceValue != campaign || binding.FindProperty("stageIndex").intValue != stage)
-            throw new InvalidOperationException($"{scene.name}: GameFlow must reference {campaign.name}, stage {stage}.");
+        Expect(binding, "campaign", campaign);
+        if (Field(binding, "stageIndex").intValue != stage)
+            throw new InvalidOperationException($"{scene.name}: GameFlow must reference stage {stage}.");
+        var audio = RequiredComponent<FeedbackAudio>(scene);
+        ValidateAudio(audio);
+        var hud = RequiredComponent<GameHud>(scene);
+        var ui = RequiredComponent<UnityEngine.UIElements.UIDocument>(scene);
+        if (audio.gameObject != flow.gameObject || hud.gameObject != flow.gameObject ||
+            ui.gameObject != hud.gameObject || !ui.panelSettings || !ui.visualTreeAsset)
+            throw new InvalidOperationException($"{scene.name}: incomplete Flight Systems or HUD document.");
         var lighting = new SerializedObject(RequiredComponent<PlayroomLighting>(scene));
         CheckReferences(lighting, "shadowShader", "focus", "lamps", "staticCasters", "movingCasters");
-        CheckReferences(new SerializedObject(RequiredComponent<LabWalls>(scene)), "viewingCamera", "walls");
+        var walls = new SerializedObject(RequiredComponent<LabWalls>(scene));
+        CheckReferences(walls, "viewingCamera", "walls");
         if (stage < 0) return;
 
-        CheckReferences(binding, "player", "view", "startPoint");
+        var player = RequiredComponent<ShapeMotor>(scene);
+        var camera = RequiredComponent<QuarterCamera>(scene);
+        ValidatePlayer(player);
+        Expect(binding, "player", player);
+        Expect(binding, "view", camera);
+        Expect(new SerializedObject(player), "view", camera);
+        Expect(lighting, "focus", player.transform);
+        Expect(walls, "viewingCamera", camera.transform);
+        var view = new SerializedObject(camera);
+        Expect(view, "target", player);
+        if (!camera.TryGetComponent(out Camera lens) || !lens.enabled)
+            throw new InvalidOperationException($"{scene.name}: missing gameplay camera.");
+        string id = campaign[stage].Id;
+        if (id == Layouts[Layout.FirstMarks].Id)
+            CheckReferences(view, "framingWall");
+        if (id == Layouts[Layout.QuarterTurn].Id)
+        {
+            CheckReferences(walls, "divider");
+            Expect(walls, "viewTarget", player.transform);
+        }
+        var paint = new SerializedObject(RequiredComponent<PaintTrail>(scene));
+        Expect(paint, "player", player);
+        CheckReferences(paint, "inkMaterial", "flowShader");
+        CheckReferences(binding, "startPoint");
         ValidateRouteGuide(scene);
-        string guideName = "Guide " + campaign[stage].Id;
+        Transform start = (Transform)Field(binding, "startPoint").objectReferenceValue;
+        RequireFloor(scene, start.position, "Start");
+        ValidateArtwork(scene, "Guide " + id);
+        ValidateZones(scene, flow);
+    }
+
+    static void ValidateArtwork(Scene scene, string name)
+    {
         var panels = Components<MeshRenderer>(scene)
-            .Where(r => r.sharedMaterial && r.sharedMaterial.name == guideName).ToArray();
-        if (panels.Length != 1 || !panels[0].enabled || !panels[0].gameObject.activeInHierarchy ||
-            !panels[0].sharedMaterial.IsKeywordEnabled("_WALL_ART") || !panels[0].sharedMaterial.GetTexture("_WallArt"))
-            throw new InvalidOperationException($"{scene.name}: expected one visible start panel with {guideName} artwork.");
+            .Where(r => r.sharedMaterial && r.sharedMaterial.IsKeywordEnabled("_WALL_ART")).ToArray();
+        if (panels.Length != 1 || !panels[0].enabled || !panels[0].gameObject.activeInHierarchy)
+            throw new InvalidOperationException($"{scene.name}: expected one visible start panel with {name} artwork.");
+        Material finish = panels[0].sharedMaterial;
+        var rect = finish.GetVector("_WallArtRect");
+        if (finish.name != name || finish.GetTexture("_WallArt") is not Texture2D atlas || atlas.mipmapCount != 1 ||
+            rect.x >= rect.z || rect.y >= rect.w || rect.x < 0f || rect.y < 0f || rect.z > 1f || rect.w > 1f)
+            throw new InvalidOperationException($"{scene.name}: missing or unsafe artwork on {name}.");
+    }
+
+    static void ValidateZones(Scene scene, GameFlow flow)
+    {
         var zones = Components<StageZone>(scene).ToArray();
         var orders = zones.Where(zone => zone.Kind == ZoneKind.Checkpoint).Select(zone => zone.Order).OrderBy(order => order);
-        if (!orders.SequenceEqual(new[] { 1, 2, 3 }) || zones.Count(zone => zone.Kind == ZoneKind.Finish) != 1)
-            throw new InvalidOperationException($"{scene.name}: expected checkpoints 1–3 and one exit.");
-        foreach (StageZone zone in zones)
+        if (!orders.SequenceEqual(new[] { 1, 2, 3 }) || zones.Length != 5 ||
+            zones.Count(zone => zone.Kind == ZoneKind.Finish) != 1 || zones.Count(zone => zone.Kind == ZoneKind.ServiceFloor) != 1)
+            throw new InvalidOperationException($"{scene.name}: expected checkpoints 1–3, one exit and one ServiceFloor.");
+        foreach (var zone in zones)
         {
-            var collider = zone.GetComponent<BoxCollider>();
-            if (!zone.isActiveAndEnabled || !collider || !collider.enabled || new SerializedObject(zone).FindProperty("flow").objectReferenceValue != flow)
-                throw new InvalidOperationException($"{scene.name}/{zone.name}: inactive zone, missing collider or incorrect GameFlow.");
-            if (zone.Kind == ZoneKind.Checkpoint && (!collider.isTrigger || !zone.Spawn))
-                throw new InvalidOperationException($"{scene.name}/{zone.name}: missing checkpoint trigger or spawn.");
-            if (zone.Kind == ZoneKind.Finish && (!collider.isTrigger || !zone.ExitDoor || !zone.ExitDoor.Shutter))
-                throw new InvalidOperationException($"{scene.name}/{zone.name}: missing exit trigger or shutter.");
+            var data = new SerializedObject(zone);
+            Expect(data, "flow", flow);
+            var box = zone.GetComponent<BoxCollider>();
+            if (!zone.isActiveAndEnabled || !box || !box.enabled || box.isTrigger == (zone.Kind == ZoneKind.ServiceFloor))
+                throw new InvalidOperationException($"{Location(data)}: inactive or wrong collider for {zone.Kind}.");
+            if (zone.Kind == ZoneKind.ServiceFloor)
+            {
+                if (Mathf.Abs(box.bounds.max.y - ServiceFloor) > FloorTolerance)
+                    throw new InvalidOperationException($"{Location(data)}: incorrect service floor height.");
+                continue;
+            }
+
+            Vector3 feet = box.bounds.center;
+            if (zone.Kind == ZoneKind.Checkpoint)
+            {
+                CheckReferences(data, "spawn", "indicator", "activeMaterial");
+                feet.y = zone.Spawn.position.y;
+                RequireFloor(scene, zone.Spawn.position, zone.name + "/Spawn");
+                if (!box.bounds.Contains(zone.Spawn.position + Vector3.up * .5f))
+                    throw new InvalidOperationException($"{Location(data)}: spawn lies outside checkpoint.");
+            }
+            else
+            {
+                var door = RequiredComponent<LabExitDoor>(scene);
+                Expect(data, "exitDoor", door);
+                var exit = new SerializedObject(door);
+                CheckReferences(exit, "shutter", "stagingPoint", "interiorPoint");
+                if (!door.Shutter.TryGetComponent(out BoxCollider panel) || panel.isTrigger || !panel.enabled ||
+                    !panel.gameObject.activeInHierarchy || Field(exit, "liftHeight").floatValue <= 1f ||
+                    Vector3.Dot(door.StagingPosition - door.transform.position, door.Forward) >= 0f ||
+                    Vector3.Dot(door.InteriorPosition - door.transform.position, door.Forward) <= 0f)
+                    throw new InvalidOperationException($"{Location(exit)}: invalid shutter or door path.");
+                feet.y = door.transform.position.y;
+                RequireFloor(scene, door.StagingPosition, "Exit staging");
+                RequireFloor(scene, door.InteriorPosition, "Exit interior");
+            }
+            if (!box.bounds.Contains(feet + Vector3.up * .5f))
+                throw new InvalidOperationException($"{Location(data)}: trigger misses the player.");
+            RequireFloor(scene, feet, zone.name);
         }
     }
 
-    static void ValidateLab(Scene scene, Campaign campaign)
+    internal static void ValidateLab(Scene scene, Campaign campaign)
     {
         var lab = new SerializedObject(RequiredComponent<RenderingLab>(scene));
         CheckReferences(lab, "view", "layout", "panelSettings");
-        if (lab.FindProperty("campaign").objectReferenceValue != campaign || lab.FindProperty("specimens").arraySize != 3)
-            throw new InvalidOperationException($"{scene.name}: expected the campaign and one model per selection button.");
+        Expect(lab, "campaign", campaign);
+        var specimens = Field(lab, "specimens");
+        if (specimens.arraySize != 3)
+            throw new InvalidOperationException($"{scene.name}: expected one model per selection button.");
+        var roots = new HashSet<GameObject>();
+        for (int i = 0; i < specimens.arraySize; i++)
+        {
+            string model = $"specimens.Array.data[{i}]";
+            CheckReferences(lab, model + ".root");
+            var root = (GameObject)Field(lab, model + ".root").objectReferenceValue;
+            var parts = Field(lab, model + ".parts");
+            if (!roots.Add(root) || parts.arraySize == 0 || string.IsNullOrWhiteSpace(Field(lab, model + ".source").stringValue))
+                throw new InvalidOperationException($"{scene.name}: incomplete or duplicate model {i}.");
+            for (int j = 0; j < parts.arraySize; j++)
+            {
+                string part = $"{model}.parts.Array.data[{j}]";
+                CheckReferences(lab, part + ".filter", part + ".surface", part + ".wire");
+                var filter = (MeshFilter)Field(lab, part + ".filter").objectReferenceValue;
+                if (!filter.transform.IsChildOf(root.transform) || !filter.TryGetComponent(out MeshRenderer renderer) ||
+                    !renderer.sharedMaterial)
+                    throw new InvalidOperationException($"{scene.name}: misplaced or unrenderable {part}.");
+            }
+        }
         CheckReferences(new SerializedObject(RequiredComponent<CourseLighting>(scene)), "depthMaterial", "stageSurfaces");
     }
 }

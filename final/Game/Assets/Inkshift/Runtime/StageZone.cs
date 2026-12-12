@@ -2,8 +2,7 @@ using UnityEngine;
 
 namespace Inkshift
 {
-    // Keep the existing scene values. The retired tutorial trigger used zero.
-    public enum ZoneKind { Checkpoint = 1, Finish = 2, ServiceFloor = 3 }
+    public enum ZoneKind { Checkpoint, Finish, ServiceFloor }
 
     [RequireComponent(typeof(BoxCollider))]
     public sealed class StageZone : MonoBehaviour
@@ -37,8 +36,7 @@ namespace Inkshift
 
         public void Activate()
         {
-            if (indicator)
-                indicator.sharedMaterial = activeMaterial;
+            indicator.sharedMaterial = activeMaterial;
         }
     }
 }

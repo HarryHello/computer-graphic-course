@@ -3306,7 +3306,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e6fd986570734869b482ed33713bd92, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.PlayroomLighting
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.PlayroomLighting
   shadowShader: {fileID: 4800000, guid: a00bc2e88e03242cda068717d1c31f69, type: 3}
   roomBounds:
     m_Center: {x: 0, y: 4.53, z: 6.5}
@@ -3379,7 +3379,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9e1a1f8d7da504f6ab693f7e849984d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Inkshift.LabWalls
+  m_EditorClassIdentifier: Inkshift.Runtime::Inkshift.LabWalls
   viewingCamera: {fileID: 2078681852}
   walls:
   - {fileID: 506787459}

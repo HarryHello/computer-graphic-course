@@ -5,6 +5,7 @@ Shader "Inkshift/Playroom Phong"
         [MainTexture] _BaseMap ("Albedo", 2D) = "white" {}
         [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
         [Toggle(_WALL_ART)] _UseWallArt ("Painted panel", Float) = 0
+        [HideInInspector] _WallArtRect ("Doodle texel centres", Vector) = (0,0,1,1)
         _WallArt ("Doodles", 2D) = "black" {}
         [Normal] _BumpMap ("Normal map", 2D) = "bump" {}
         _BumpScale ("Normal strength", Range(0, 1)) = 0
@@ -25,6 +26,7 @@ Shader "Inkshift/Playroom Phong"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             float4 _WallArt_ST;
+            float4 _WallArtRect;
             float4 _BaseColor;
             float4 _EmissionColor;
             float _BumpScale;
@@ -132,7 +134,8 @@ Shader "Inkshift/Playroom Phong"
                 float occlusion = lerp(1.0, mask.g, _OcclusionStrength);
                 float3 tint = _BaseColor.rgb;
                 #if defined(_WALL_ART)
-                    float4 ink = SAMPLE_TEXTURE2D(_WallArt, sampler_WallArt, input.print.xy);
+                    float2 uv = clamp(input.print.xy, _WallArtRect.xy, _WallArtRect.zw);
+                    float4 ink = SAMPLE_TEXTURE2D(_WallArt, sampler_WallArt, uv);
                     tint = lerp(tint, ink.rgb, ink.a * saturate(input.print.z));
                 #endif
                 float3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * tint;

@@ -11,7 +11,7 @@ public static partial class LabCampaignBuilder
         [Layout.FirstMarks] = ("first-marks", 6.5f, 13f, new Vector3(3, 0, 65.5f)),
         [Layout.Slipstream] = ("slipstream", 2f, 18f, new Vector3(13, 0, 94.3f)),
         [Layout.QuarterTurn] = ("quarter-turn", -1.5f, 23.5f, new Vector3(1.5f, 0, 68.05f)),
-        [Layout.TransferWing] = ("cloudline", 1f, 19.5f, new Vector3(-11.5f, 2.1f, 89.5f)),
+        [Layout.TransferWing] = ("transfer-wing", 1f, 19.5f, new Vector3(-11.5f, 2.1f, 89.5f)),
     };
 
     static Material GuideFinish(Layout layout, Material foam, float width, float height)

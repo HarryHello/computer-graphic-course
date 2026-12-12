@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _ClearShell: 0.52
     - _PatternWeight: 0.37
     - _PigmentDensity: 0.37
     - _Refraction: 0.025

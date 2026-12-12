@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Serialization;
 
 namespace Inkshift
 {
@@ -10,7 +9,6 @@ namespace Inkshift
     public sealed class PaintTrail : MonoBehaviour
     {
         [SerializeField] ShapeMotor player;
-        [FormerlySerializedAs("sphereInk")]
         [SerializeField] Material inkMaterial;
         [SerializeField] Shader flowShader;
 
@@ -106,12 +104,16 @@ namespace Inkshift
         {
             player.Feedback -= QueueImpact;
             player.Relocated -= BreakTrail;
+            BreakTrail();
+            foreach (Surface surface in surfaces.Values)
+                Release(surface);
+            surfaces.Clear();
         }
 
         void QueueImpact(SoundCue cue)
         {
             if (cue == SoundCue.Land)
-                pendingImpact = Mathf.Lerp(0.66f, 1f, Mathf.InverseLerp(2.6f, 14f, -player.Velocity.y));
+                pendingImpact = Mathf.Lerp(0.66f, 1f, Mathf.InverseLerp(2.6f, 14f, player.LandingSpeed));
             else if (cue == SoundCue.Flip)
                 pendingImpact = Mathf.Max(pendingImpact, 0.24f);
         }
@@ -135,7 +137,8 @@ namespace Inkshift
             foreach (KeyValuePair<FaceKey, Surface> entry in surfaces)
             {
                 Surface surface = entry.Value;
-                if (!surface.Collider || now - surface.LastDeposit >= EmptyAfter ||
+                if (!surface.Collider || !surface.Collider.enabled || !surface.Collider.gameObject.activeInHierarchy ||
+                    !surface.Read.IsCreated() || !surface.Write.IsCreated() || now - surface.LastDeposit >= EmptyAfter ||
                     (now - surface.LastDeposit > 0.2f && surface.RemainingBound < 0.006f))
                 {
                     expired.Add(entry.Key);
@@ -143,7 +146,7 @@ namespace Inkshift
                 }
 
                 float interval = now - surface.LastDeposit < ActiveTime ? ActiveInterval : FadingInterval;
-                if (now - surface.LastStep >= interval)
+                if (now - surface.LastStep >= interval && (!surface.VisibilitySource || Visible(surface.VisibilitySource)))
                     Step(surface, now, Vector4.zero, Vector4.zero);
             }
 
@@ -163,7 +166,7 @@ namespace Inkshift
         {
             foreach (Surface surface in surfaces.Values)
                 if (surface.VisibilitySource)
-                    surface.Renderer.enabled = surface.VisibilitySource.enabled;
+                    surface.Renderer.enabled = Visible(surface.VisibilitySource);
         }
 
         void DepositGround(float now)
@@ -211,6 +214,14 @@ namespace Inkshift
             pendingImpact = 0f;
         }
 
+        static bool Visible(Renderer source) =>
+            source.enabled && source.gameObject.activeInHierarchy && !source.forceRenderingOff;
+
+        // Side paint follows the visible wall. The invisible collision shells of treads
+        // and jambs only provide support for footprints on their top faces.
+        internal static bool PaintableSide(BoxCollider box) =>
+            !box.attachedRigidbody && box.TryGetComponent(out Renderer source) && Visible(source);
+
         void DepositWall(float now)
         {
             Vector3 center = body.position;
@@ -222,7 +233,7 @@ namespace Inkshift
             float nearestDistance = WallReach;
             for (int i = 0; i < count; i++)
             {
-                if (wallCandidates[i] is not BoxCollider box || !box.enabled)
+                if (wallCandidates[i] is not BoxCollider box || !box.enabled || !PaintableSide(box))
                     continue;
                 Vector3 point = box.ClosestPoint(center);
                 Vector3 offset = center - point;
@@ -308,6 +319,10 @@ namespace Inkshift
 
         void Step(Surface surface, float now, Vector4 segment, Vector4 deposit)
         {
+            if (!surface.Read.IsCreated())
+                ClearField(surface.Read);
+            if (!surface.Write.IsCreated())
+                surface.Write.Create();
             float dt = Mathf.Clamp(now - surface.LastStep, Time.fixedDeltaTime, 0.25f);
             float push = surface.Impulse * Mathf.Clamp01(1f - (now - surface.ImpactTime) / 0.36f);
             solver.SetVector(SurfaceParams, surface.Parameters);
@@ -337,7 +352,10 @@ namespace Inkshift
                 return existing;
             // The ground probe can reach the basin one step before the collision.
             // A regular footprint would show through the holes in the melting gel.
-            if (box.TryGetComponent(out StageZone zone) && zone.Kind == ZoneKind.ServiceFloor)
+            if (box.attachedRigidbody || (box.TryGetComponent(out StageZone zone) && zone.Kind == ZoneKind.ServiceFloor))
+                return null;
+            var door = box.GetComponentInParent<LabExitDoor>();
+            if (door && box.transform.IsChildOf(door.Shutter))
                 return null;
             if (surfaces.Count >= MaxSurfaces || TexelBudget - allocatedTexels < 24 * 24)
                 return null;
@@ -431,12 +449,17 @@ namespace Inkshift
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
+            ClearField(field);
+            return field;
+        }
+
+        static void ClearField(RenderTexture field)
+        {
             field.Create();
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = field;
             GL.Clear(false, true, Color.clear);
             RenderTexture.active = previous;
-            return field;
         }
 
         static Mesh CreateMesh(float width, float length, float depth)
@@ -528,12 +551,6 @@ namespace Inkshift
                 Destroy(surface.Renderer.gameObject);
         }
 
-        void OnDestroy()
-        {
-            foreach (Surface surface in surfaces.Values)
-                Release(surface);
-            surfaces.Clear();
-            Destroy(solver);
-        }
+        void OnDestroy() => Destroy(solver);
     }
 }

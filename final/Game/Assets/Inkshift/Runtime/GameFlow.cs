@@ -206,30 +206,27 @@ namespace Inkshift
         IEnumerator ClearStage(LabExitDoor door)
         {
             player.AllowInput(false);
-            if (door)
+            hud.SetStageHudVisible(false);
+            Vector3 from = player.BeginExit();
+            view.BeginExitFrame();
+            Vector3 staging = door.StagingPosition;
+            Vector3 direction = staging - from;
+            int approachSteps = Mathf.RoundToInt(Vector3.ProjectOnPlane(direction, Vector3.up).magnitude);
+            yield return Animate(Mathf.Clamp(direction.magnitude / 4.8f, 0.32f, 0.7f), t =>
             {
-                hud.SetStageHudVisible(false);
-                Vector3 from = player.BeginExit();
-                view.BeginExitFrame();
-                Vector3 staging = door.StagingPosition;
-                Vector3 direction = staging - from;
-                int approachSteps = Mathf.RoundToInt(Vector3.ProjectOnPlane(direction, Vector3.up).magnitude);
-                yield return Animate(Mathf.Clamp(direction.magnitude / 4.8f, 0.32f, 0.7f), t =>
-                {
-                    player.MoveThroughExit(Vector3.Lerp(from, staging, t), direction, approachSteps * t);
-                    view.FrameExit(door.transform.position, door.Forward, t);
-                });
-                player.SettleExitRoll();
-                audioFeedback.Play(SoundCue.Shutter);
-                yield return Animate(0.72f, door.SetOpenAmount);
-                Vector3 inside = door.InteriorPosition;
-                int entrySteps = Mathf.RoundToInt(Vector3.Distance(staging, inside));
-                yield return Animate(1.15f, t =>
-                {
-                    player.MoveThroughExit(Vector3.Lerp(staging, inside, t), door.Forward, entrySteps * t);
-                    view.FrameExit(door.transform.position, door.Forward, 1f, t);
-                });
-            }
+                player.MoveThroughExit(Vector3.Lerp(from, staging, t), direction, approachSteps * t);
+                view.FrameExit(door.transform.position, door.Forward, t);
+            });
+            player.SettleExitRoll();
+            audioFeedback.Play(SoundCue.Shutter);
+            yield return Animate(0.72f, door.SetOpenAmount);
+            Vector3 inside = door.InteriorPosition;
+            int entrySteps = Mathf.RoundToInt(Vector3.Distance(staging, inside));
+            yield return Animate(1.15f, t =>
+            {
+                player.MoveThroughExit(Vector3.Lerp(staging, inside, t), door.Forward, entrySteps * t);
+                view.FrameExit(door.transform.position, door.Forward, 1f, t);
+            });
 
             bool personalBest = campaign.RecordClear(stageIndex, elapsed);
             audioFeedback.Play(SoundCue.Clear);
@@ -249,11 +246,11 @@ namespace Inkshift
         {
             retries++;
             audioFeedback.Play(SoundCue.Fall);
-            if (floor.HasValue && player.TryGetComponent(out JellyVisuals jelly))
+            if (floor.HasValue)
             {
                 Vector3 velocity = player.Velocity;
                 player.BeginDissolve(floor.Value);
-                yield return jelly.Melt(floor.Value, velocity);
+                yield return player.GetComponent<JellyVisuals>().Melt(floor.Value, velocity);
             }
             yield return Fade(1f, 0.09f);
             Transform spawn = checkpoint ? checkpoint.Spawn : startPoint;
@@ -267,7 +264,7 @@ namespace Inkshift
         void PlaceAt(Transform spawn, bool ball)
         {
             int heading = Mathf.RoundToInt(spawn.eulerAngles.y / 90f) % 4;
-            player.Place(spawn.position, heading, ball, 0f);
+            player.Place(spawn.position, heading, ball);
         }
 
         void Load(string sceneName)

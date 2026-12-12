@@ -10,14 +10,16 @@ namespace Inkshift
         [SerializeField] AudioClip[] cues;
         AudioSource speaker;
 
-        void Awake() => speaker = GetComponent<AudioSource>();
-
-        public void Play(SoundCue cue)
+        void Awake()
         {
-            int index = (int)cue;
-            AudioClip clip = cues != null && index < cues.Length ? cues[index] : null;
-            if (clip)
-                speaker.PlayOneShot(clip);
+            speaker = GetComponent<AudioSource>();
+            if (cues == null || cues.Length != System.Enum.GetValues(typeof(SoundCue)).Length)
+                throw new System.InvalidOperationException($"{name}: expected one audio clip per SoundCue.");
+            for (int i = 0; i < cues.Length; i++)
+                if (!cues[i])
+                    throw new MissingReferenceException($"{name}: missing clip for {(SoundCue)i}.");
         }
+
+        public void Play(SoundCue cue) => speaker.PlayOneShot(cues[(int)cue]);
     }
 }

@@ -8,6 +8,10 @@ namespace Inkshift
     [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
     public sealed class ShapeMotor : MonoBehaviour
     {
+        public const float RiseGravity = 22f, FallGravity = 26f;
+        public const float CubeAirSpeed = 4.6f;
+        public const float AirJumpScale = .91f;
+
         [SerializeField] Transform cube;
         [SerializeField] Transform sphere;
         [SerializeField] QuarterCamera view;
@@ -18,7 +22,7 @@ namespace Inkshift
         [SerializeField, Min(1f)] float jumpSpeed = 8f;
 
         const float Radius = 0.46f;
-        const float ProbeRadius = 0.38f;
+        public const float ProbeRadius = 0.38f;
         const float CoyoteTime = 0.11f;
         const float BufferTime = 0.14f;
         const float GroundStick = 1.4f;
@@ -34,7 +38,8 @@ namespace Inkshift
         float jumpDeadline = float.NegativeInfinity;
         float lastGrounded = float.NegativeInfinity;
         float groundLockUntil;
-        float inputLockUntil;
+        float previousVerticalSpeed;
+        public float LandingSpeed { get; private set; }
         int jumpsUsed;
 
         bool scriptedMotion;
@@ -83,7 +88,7 @@ namespace Inkshift
             switchQueued = false;
         }
 
-        public void Place(Vector3 feet, int heading, bool ball, float inputDelay)
+        public void Place(Vector3 feet, int heading, bool ball)
         {
             if (scriptedMotion)
             {
@@ -109,7 +114,7 @@ namespace Inkshift
             cutJump = false;
             lastGrounded = float.NegativeInfinity;
             groundLockUntil = 0f;
-            inputLockUntil = Time.time + inputDelay;
+            previousVerticalSpeed = LandingSpeed = 0f;
             AllowInput(controlsEnabled);
             view.Snap(heading, body.position);
             MovementDirection = view.ControlRotation * Vector3.forward;
@@ -139,7 +144,7 @@ namespace Inkshift
             body.isKinematic = true;
             body.interpolation = RigidbodyInterpolation.None;
             if (flipping)
-                FinishFlip(FlipDistance() >= 0.5f);
+                FinishFlip(PastFlipMidpoint());
             Grounded = true;
             GroundNormal = Vector3.up;
             GroundSurface = null;
@@ -181,7 +186,7 @@ namespace Inkshift
 
         void Update()
         {
-            if (!controlsEnabled || Time.time < inputLockUntil)
+            if (!controlsEnabled)
                 return;
 
             Keyboard keys = Keyboard.current;
@@ -239,7 +244,9 @@ namespace Inkshift
                 lastGrounded = Time.time;
                 jumpsUsed = 0;
                 cutJump = false;
-                if (!wasGrounded && velocity.y < -2.6f)
+                // The contact solver can already have removed all downward velocity.
+                LandingSpeed = Mathf.Max(0f, -Mathf.Min(previousVerticalSpeed, velocity.y));
+                if (!wasGrounded && LandingSpeed > 2.6f)
                     Feedback?.Invoke(SoundCue.Land);
             }
 
@@ -274,7 +281,7 @@ namespace Inkshift
             {
                 bool first = jumpsUsed == 0 && (Grounded || Time.time <= lastGrounded + CoyoteTime);
                 if (flipping)
-                    FinishFlip(FlipDistance() >= 0.5f);
+                    FinishFlip(PastFlipMidpoint());
                 if (switchQueued)
                 {
                     switchQueued = false;
@@ -288,7 +295,7 @@ namespace Inkshift
                 cutJump = true;
                 if (!IsBall && input.sqrMagnitude > 0f && Planar(velocity).sqrMagnitude < 4f)
                     velocity = input * 4.3f;
-                velocity.y = first ? jumpSpeed : jumpSpeed * 0.91f;
+                velocity.y = first ? jumpSpeed : jumpSpeed * AirJumpScale;
                 Feedback?.Invoke(first ? SoundCue.Jump : SoundCue.AirJump);
             }
 
@@ -303,11 +310,12 @@ namespace Inkshift
             }
             else
             {
-                velocity = DriveAir(velocity, input, dt, 15f, 4.6f);
+                velocity = DriveAir(velocity, input, dt, 15f, CubeAirSpeed);
             }
 
             if (!Grounded)
                 velocity.y = UpdateGravity(velocity.y, dt);
+            previousVerticalSpeed = velocity.y;
             body.linearVelocity = velocity;
         }
 
@@ -423,6 +431,8 @@ namespace Inkshift
             return velocity;
         }
 
+        bool PastFlipMidpoint() => flipTravel > .025f && FlipDistance() >= flipTravel * .5f;
+
         float FlipDistance() => Vector3.Dot(body.position - flipStart, flipDirection);
 
         float LimitCubeStep(Vector3 direction, out Vector3 normal, out Vector3 point)
@@ -485,7 +495,7 @@ namespace Inkshift
                 vertical = 4.6f;
             }
 
-            float gravity = vertical < 0f ? 26f : 22f;
+            float gravity = vertical < 0f ? FallGravity : RiseGravity;
             if (cutJump && jumpHeld && Mathf.Abs(vertical) < 1.2f)
                 gravity *= 0.7f;
             return Mathf.Max(vertical - gravity * dt, -28f);

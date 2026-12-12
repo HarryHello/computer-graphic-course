@@ -60,7 +60,7 @@ namespace Inkshift
                     spinTime = 0f;
                     break;
                 case SoundCue.Land:
-                    float impact = Mathf.InverseLerp(2.6f, 14f, -player.Velocity.y);
+                    float impact = Mathf.InverseLerp(2.6f, 14f, player.LandingSpeed);
                     stretchVelocity -= Mathf.Lerp(6.4f, 10f, impact);
                     break;
             }

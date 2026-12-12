@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -279,16 +280,22 @@ namespace Inkshift
             };
         }
 
-        static void Reveal(VisualElement element)
-        {
-            element.AddToClassList("enter-from");
-            element.schedule.Execute(() => element.RemoveFromClassList("enter-from")).StartingIn(35);
-        }
+        readonly Dictionary<(VisualElement, string), IVisualElementScheduledItem> timers = new();
 
-        static void Pulse(VisualElement element)
+        void Reveal(VisualElement element) => AnimateClass(element, "enter-from", 35);
+        void Pulse(VisualElement element) => AnimateClass(element, "feedback-pulse", 140);
+
+        void AnimateClass(VisualElement element, string animation, int duration)
         {
-            element.AddToClassList("feedback-pulse");
-            element.schedule.Execute(() => element.RemoveFromClassList("feedback-pulse")).StartingIn(140);
+            element.AddToClassList(animation);
+            var key = (element, animation);
+            if (timers.TryGetValue(key, out var previous))
+                previous.Pause();
+            timers[key] = element.schedule.Execute(() =>
+            {
+                element.RemoveFromClassList(animation);
+                timers.Remove(key);
+            }).StartingIn(duration);
         }
 
         public void CloseDialog()

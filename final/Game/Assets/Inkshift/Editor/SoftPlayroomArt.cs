@@ -47,17 +47,26 @@ static class SoftPlayroomArt
         materials["Opal"] = Emissive("Warm opal diffuser", "fff0c3", 1.8f);
         materials["Post cap"] = Foam("Lemon checkpoint cap", "f8c34b");
         materials["Shutter"] = Foam("Lilac roller pads", "a27bcf");
-        materials["Gel cube"] = CopyFinish("Tangerine jelly", "Lab gel amber");
+        var gel = Shader.Find("Inkshift/Slime Gel");
+        var stripe = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Inkshift/Art/Textures/BallStripe.png");
+        if (!stripe)
+            throw new InvalidOperationException("Missing gel stripe texture.");
+        materials["Gel cube"] = MaterialAsset("Tangerine jelly", gel);
+        materials["Gel cube"].SetFloat("_PatternWeight", 0f);
         materials["Gel cube"].SetColor("_Tint", Tint("ff5810") * 1.22f);
         materials["Gel cube"].SetFloat("_PigmentDensity", .96f);
         materials["Gel cube"].SetFloat("_Refraction", .035f);
         materials["Gel cube"].SetFloat("_RoomReflection", .79f);
         materials["Gel cube"].SetFloat("_ClearShell", .91f);
-        materials["Gel ball"] = CopyFinish("Aquamarine jelly", "Lab gel aqua");
+        materials["Gel ball"] = MaterialAsset("Aquamarine jelly", gel);
+        materials["Gel ball"].SetTexture("_Pattern", stripe);
+        materials["Gel ball"].SetFloat("_PatternWeight", .37f);
+        materials["Gel ball"].SetFloat("_PigmentDensity", .37f);
+        materials["Gel ball"].SetFloat("_Refraction", .025f);
         materials["Gel ball"].SetColor("_Tint", Tint("22e8cc"));
         materials["Gel ball"].SetFloat("_RoomReflection", .73f);
         materials["Gel ball"].SetFloat("_ClearShell", .52f);
-        materials["Ink"] = CopyFinish("Playroom wet pigments", "Lab wet paint");
+        materials["Ink"] = MaterialAsset("Playroom wet pigments", Shader.Find("Inkshift/Liquid Ink"));
         materials["Ink"].SetColor("_Orange", Tint("f64e0b"));
         materials["Ink"].SetColor("_Aqua", Tint("1adebc"));
         materials["Ink"].SetFloat("_RoomReflection", .61f);
@@ -76,6 +85,8 @@ static class SoftPlayroomArt
 
     static Material MaterialAsset(string name, Shader shader)
     {
+        if (!shader)
+            throw new InvalidOperationException("Missing shader for " + name);
         string path = Finishes + name + ".mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!material)
@@ -84,16 +95,6 @@ static class SoftPlayroomArt
             AssetDatabase.CreateAsset(material, path);
         }
         material.shader = shader;
-        return material;
-    }
-
-    static Material CopyFinish(string name, string originalName)
-    {
-        var original = AssetDatabase.LoadAssetAtPath<Material>("Assets/Inkshift/Art/Lab/Materials/" + originalName + ".mat");
-        if (!original)
-            throw new InvalidOperationException("Missing player finish " + originalName);
-        Material material = MaterialAsset(name, original.shader);
-        material.CopyPropertiesFromMaterial(original);
         return material;
     }
 
@@ -138,6 +139,9 @@ static class SoftPlayroomArt
         material.SetTexture("_WallArt", atlas);
         material.SetTextureScale("_WallArt", new Vector2(-size.x / width, size.y / height));
         material.SetTextureOffset("_WallArt", new Vector2(centre.x, 1f - centre.y));
+        material.SetVector("_WallArtRect", new Vector4(
+            (pixels.xMin + .5f) * texel.x, 1f - (pixels.yMax - .5f) * texel.y,
+            (pixels.xMax - .5f) * texel.x, 1f - (pixels.yMin + .5f) * texel.y));
         material.SetFloat("_UseWallArt", 1f);
         material.EnableKeyword("_WALL_ART");
         EditorUtility.SetDirty(material);
@@ -429,6 +433,31 @@ static class SoftPlayroomArt
             mesh.RecalculateTangents();
             return mesh;
         });
+    }
+
+    // Only retire dimension-keyed meshes from this generator. Other scenes, prefabs,
+    // editor assets and preloaded resources can all own references to them.
+    internal static void PruneMeshes()
+    {
+        var pattern = new System.Text.RegularExpressions.Regex(
+            @"^(Rounded|Jigsaw|Divider pad|Rolled mint divider edge|Inset divider lining) \d+(-\d+){2,4}\.asset$");
+        var candidates = AssetDatabase.FindAssets("t:Mesh", new[] { Shapes.TrimEnd('/') })
+            .Select(AssetDatabase.GUIDToAssetPath)
+            .Where(path => path.StartsWith(Shapes, StringComparison.Ordinal) &&
+                pattern.IsMatch(path.Substring(Shapes.Length))).ToHashSet();
+        var roots = AssetDatabase.GetAllAssetPaths()
+            .Where(path => path.StartsWith("Assets/", StringComparison.Ordinal) &&
+                !AssetDatabase.IsValidFolder(path) && !candidates.Contains(path))
+            .Concat(PlayerSettings.GetPreloadedAssets().Where(asset => asset).Select(asset => AssetDatabase.GetAssetPath(asset)))
+            .ToArray();
+        candidates.ExceptWith(AssetDatabase.GetDependencies(roots, true));
+        foreach (string path in candidates)
+        {
+            if (!AssetDatabase.MoveAssetToTrash(path))
+                throw new InvalidOperationException("Could not retire generated mesh " + path);
+        }
+        Cached.Clear();
+        Debug.Log($"Retired {candidates.Count} unreferenced playroom meshes.");
     }
 
     static int MM(float value) => Mathf.RoundToInt(value * 1000);

@@ -16,7 +16,7 @@ public static class RenderingLabBuilder
     const string Root = "Assets/Inkshift/";
     const string Art = Root + "Art/Rendering Lab/";
     const string ScenePath = Root + "Scenes/" + RenderingLab.SceneName + ".unity";
-    const string Trestle = Root + "Art/Lab/Models/PlatformTrestle.fbx";
+    const string Trestle = Root + "Art/Rendering Lab/PlatformTrestle.fbx";
 
     [MenuItem("Inkshift/Rebuild rendering lab")]
     public static void Rebuild()
