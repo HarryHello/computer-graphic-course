@@ -21,11 +21,25 @@
 
 ## 项目结构
 
-- 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。
-- 场景目录包含标题和四个关卡。**Transfer Wing** 的场景文件名为 `Cloudline.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
-- 关卡资产定义路线顺序、场景名和简介，玩家预制件保存共享的控制参数。各场景的 **Route Markers** 包含检查点和终点。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
-- 修改路线布局后，可在 Unity 的 **Inkshift → Rebuild route** 中按关卡重建并保存场景。打开对应场景，运行 **Inkshift → Validate laboratory routes**，可在 Console 检查路线标记下方是否有可站立的碰撞面。
-- 构建时使用 Unity 的 **File → Build Profiles**，目标为 macOS 和 Windows。标题场景在场景列表第一位。
+- 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。代码维护优先级和验证方法见[技术债清单](TECH_DEBT.md)。
+- 六个场景包括标题、四个关卡和 Rendering Lab。**Transfer Wing** 对应 `Cloudline.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
+- 关卡顺序、场景名、标题和简介统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
+- 关卡布局定义踏板、坡道、检查点和出口。房间生成器负责墙板、壁灯和阴影投射物。各场景的 **Route Markers** 包含检查点和终点。[路线布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs) · [房间生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Room.cs)
+
+## 重建与检查
+
+修改单关布局后，保存编辑器中的工作，通过 **Inkshift → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或简介时，直接保存关卡资产即可。
+
+**Inkshift → Validate laboratory routes** 检查当前关卡的路线标记下方是否有可站立的碰撞面。**Inkshift → Validate build scenes** 还会检查标题入口、各关的顺序和检查点、出口、壁灯、阴影资源及 Rendering Lab 的关键引用。已打开的场景会按编辑器中的当前状态检查。[场景检查代码](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
+
+要检查已保存的版本，关闭该项目的编辑器，将 `UNITY_EDITOR` 设为 Unity 6000.3.28f1 可执行文件的完整路径，在仓库根目录运行以下命令。检查失败时会返回非零退出码。
+
+```sh
+"$UNITY_EDITOR" -batchmode -nographics -projectPath "$PWD/final/Game" \
+  -executeMethod LabCampaignBuilder.ValidateBuildScenes -quit -logFile -
+```
+
+构建时使用 Unity 的 **File → Build Profiles**，目标为 macOS 和 Windows。标题场景放在启用列表的第一位。
 
 ## 课程演示
 

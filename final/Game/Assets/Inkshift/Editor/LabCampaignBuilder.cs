@@ -6,21 +6,19 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 // Rebuilds the authored campaign while retaining each scene's player, camera and flow objects.
-public static class LabCampaignBuilder
+public static partial class LabCampaignBuilder
 {
     const string SceneDir = "Assets/Inkshift/Scenes/";
+    const string GuideName = "Route Guide (ordered test anchors)";
     const float ServiceFloor = -4.8f;
     const float TreadThickness = .42f;
     const float TreadOffset = .26f;
     const float PortalHalfWidth = 2.04f;
     const float PortalHeight = 3.38f;
-    static readonly string[] Scenes = { "FirstMarks", "Slipstream", "QuarterTurn", "Cloudline" };
-    static readonly Vector3[] Exits = { new(3, 0, 65.5f), new(13, 0, 94.3f), new(1.5f, 0, 68.05f), new(-11.5f, 2.1f, 89.5f) };
     static readonly Dictionary<string, Material> materials = new();
     static Transform course, markers, guide;
     static GameFlow flow;
@@ -30,27 +28,58 @@ public static class LabCampaignBuilder
     static readonly List<Vector3> route = new();
 
     [MenuItem("Inkshift/Rebuild laboratory campaign (all scenes)")]
-    public static void RebuildCampaign() => Rebuild(new[] { 0, 1, 2, 3 }, true, true);
+    public static void RebuildCampaign() => Rebuild(true, Layouts.Keys.ToArray());
 
     [MenuItem("Inkshift/Rebuild remaining laboratory routes and title")]
-    public static void RebuildRemainingRoutes() => Rebuild(new[] { 1, 2, 3 }, true, true);
+    public static void RebuildRemainingRoutes() => Rebuild(true, Layout.Slipstream, Layout.QuarterTurn, Layout.TransferWing);
 
     [MenuItem("Inkshift/Rebuild route/First Marks")]
-    public static void RebuildFirstMarks() => Rebuild(new[] { 0 }, false, false);
+    public static void RebuildFirstMarks() => Rebuild(false, Layout.FirstMarks);
 
     [MenuItem("Inkshift/Rebuild route/Slipstream")]
-    public static void RebuildSlipstream() => Rebuild(new[] { 1 }, false, false);
+    public static void RebuildSlipstream() => Rebuild(false, Layout.Slipstream);
 
     [MenuItem("Inkshift/Rebuild route/Quarter Turn")]
-    public static void RebuildQuarterTurn() => Rebuild(new[] { 2 }, false, false);
+    public static void RebuildQuarterTurn() => Rebuild(false, Layout.QuarterTurn);
 
     [MenuItem("Inkshift/Rebuild route/Transfer Wing")]
-    public static void RebuildTransferWing() => Rebuild(new[] { 3 }, false, false);
+    public static void RebuildTransferWing() => Rebuild(false, Layout.TransferWing);
 
     [MenuItem("Inkshift/Rebuild laboratory title")]
-    public static void RebuildTitle() => Rebuild(Array.Empty<int>(), true, false);
+    public static void RebuildTitle() => Rebuild(true);
 
-    static void Rebuild(int[] stages, bool title, bool campaign)
+    static Campaign LoadCampaign(out Dictionary<string, int> stageIndices)
+    {
+        const string path = "Assets/Inkshift/Campaign.asset";
+        var campaign = AssetDatabase.LoadAssetAtPath<Campaign>(path);
+        if (!campaign) throw new InvalidOperationException("Missing campaign at " + path);
+        stageIndices = new Dictionary<string, int>();
+        var sceneNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { RenderingLab.SceneName };
+        if (string.IsNullOrWhiteSpace(campaign.MenuScene) || !sceneNames.Add(campaign.MenuScene))
+            throw new InvalidOperationException("Campaign needs a distinct title scene.");
+        for (int i = 0; i < campaign.Count; i++)
+        {
+            StageInfo stage = campaign[i];
+            if (string.IsNullOrWhiteSpace(stage.Id) || !stageIndices.TryAdd(stage.Id, i))
+                throw new InvalidOperationException($"Campaign stage {i} has a missing or duplicate ID '{stage.Id}'.");
+            if (string.IsNullOrWhiteSpace(stage.Scene) || !sceneNames.Add(stage.Scene))
+                throw new InvalidOperationException($"Campaign route '{stage.Id}' has a missing or duplicate scene '{stage.Scene}'.");
+        }
+        foreach (var layout in Layouts.Values)
+            if (!stageIndices.ContainsKey(layout.Id))
+                throw new InvalidOperationException("Campaign is missing the route ID " + layout.Id);
+        return campaign;
+    }
+
+    static string ScenePath(string sceneName)
+    {
+        string path = SceneDir + sceneName + ".unity";
+        if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(path))
+            throw new InvalidOperationException("Missing scene at " + path);
+        return path;
+    }
+
+    static void Rebuild(bool title, params Layout[] layouts)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Stop Play mode before rebuilding.");
@@ -58,31 +87,33 @@ public static class LabCampaignBuilder
             if (SceneManager.GetSceneAt(i).isDirty)
                 throw new InvalidOperationException("Save all open scenes before rebuilding.");
 
-        foreach (int index in stages)
-            if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneDir + Scenes[index] + ".unity"))
-                throw new InvalidOperationException("Missing route scene " + Scenes[index] + ".");
-        if (title && !AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneDir + "InkshiftTitle.unity"))
-            throw new InvalidOperationException("Missing title scene.");
+        Campaign campaign = LoadCampaign(out var stageIndices);
+        var stages = new List<(Layout Layout, int Stage, string Path)>();
+        foreach (Layout layout in layouts)
+        {
+            int stage = stageIndices[Layouts[layout].Id];
+            stages.Add((layout, stage, ScenePath(campaign[stage].Scene)));
+        }
+        string titlePath = title ? ScenePath(campaign.MenuScene) : null;
 
         SoftPlayroomArt.MakeMaterials(materials);
         arrow = SoftPlayroomArt.Arrow();
-        foreach (int index in stages) BuildStage(index);
-        if (title) BuildTitle();
-        if (campaign) UpdateCampaign();
+        foreach (var stage in stages) BuildStage(stage.Layout, stage.Stage, stage.Path);
+        if (title) BuildTitle(titlePath);
         AssetDatabase.SaveAssets();
-        Debug.Log("Selected laboratory scenes rebuilt and saved. Use Inkshift/Validate laboratory routes for checks.");
+        Debug.Log("Selected laboratory scenes rebuilt and saved. Use Inkshift/Validate build scenes for checks.");
     }
 
-    static void BuildStage(int index)
+    static void BuildStage(Layout style, int stageIndex, string path)
     {
-        var scene = EditorSceneManager.OpenScene(SceneDir + Scenes[index] + ".unity");
+        var scene = EditorSceneManager.OpenScene(path);
         flow = Object.FindFirstObjectByType<GameFlow>();
         var player = Object.FindFirstObjectByType<ShapeMotor>();
         var camera = Object.FindFirstObjectByType<QuarterCamera>();
         var ink = Object.FindFirstObjectByType<PaintTrail>();
         if (!flow || !player || !camera || !ink)
             throw new InvalidOperationException(scene.name + " is missing its shared gameplay objects.");
-        ConfigureLook(player, camera, ink, index);
+        ConfigureLook(player, camera, ink, style);
         var keep = new HashSet<GameObject> { flow.transform.root.gameObject, player.transform.root.gameObject,
             camera.transform.root.gameObject, ink.transform.root.gameObject };
         foreach (var root in scene.GetRootGameObjects())
@@ -91,43 +122,41 @@ public static class LabCampaignBuilder
         var lab = Group("Laboratory", null, Vector3.zero);
         course = Group("Course", null, Vector3.zero);
         markers = Group("Route Markers", null, Vector3.zero);
-        guide = Group("Route Guide (ordered test anchors)", null, Vector3.zero);
+        guide = Group(GuideName, null, Vector3.zero);
         guideIndex = platformCount = checkpointCount = 0;
         route.Clear();
-        float centreX = new[] { 6.5f, 2f, -1.5f, 1f }[index];
-        float halfWidth = new[] { 13f, 18f, 23.5f, 19.5f }[index];
-        var start = Group("Start", markers, index == 1 ? V(-9, 0, 0) : V(0, 0, 0));
+        var layout = Layouts[style];
+        var start = Group("Start", markers, style == Layout.Slipstream ? V(-9, 0, 0) : V(0, 0, 0));
         var properties = new SerializedObject(flow);
+        properties.FindProperty("stageIndex").intValue = stageIndex;
         properties.FindProperty("startPoint").objectReferenceValue = start;
         properties.FindProperty("startAsBall").boolValue = false;
         properties.FindProperty("deathHeight").floatValue = ServiceFloor - 2f;
         properties.ApplyModifiedPropertiesWithoutUndo();
         BindShutterAudio(flow.GetComponent<FeedbackAudio>());
         BoxCollider divider = null;
-        switch (index)
+        switch (style)
         {
-            case 0: FirstMarks(); break;
-            case 1: Slipstream(); break;
-            case 2: divider = QuarterTurn(); break;
-            case 3: TransferWing(); break;
+            case Layout.FirstMarks: FirstMarks(); break;
+            case Layout.Slipstream: Slipstream(); break;
+            case Layout.QuarterTurn: divider = QuarterTurn(); break;
+            case Layout.TransferWing: TransferWing(); break;
         }
-        Vector3 exit = Exits[index];
-        Exit(exit, arrivesBall: index == 1);
-        BuildRoom(lab, camera.transform, centreX, halfWidth, -10f, exit.z - .02f, index, exit, divider, player.transform);
-        Physics.SyncTransforms();
+        Vector3 exit = layout.Exit;
+        Exit(exit, arrivesBall: style == Layout.Slipstream);
+        BuildRoom(lab, camera.transform, layout.CentreX, layout.HalfWidth, -10f, exit.z - .02f, style, exit, divider, player.transform);
+        ValidateAnchors(guide);
         AddJumpMarkers();
-        int missed = CheckAnchors(false);
         float distance = 0;
         for (int i = 1; i < route.Count; i++) distance += Vector3.Distance(route[i - 1], route[i]);
         Debug.Log($"{scene.name}: {platformCount} traversable surfaces, {checkpointCount} checkpoints, " +
-                  $"{distance:F0} m between ordered anchors, {missed} anchors without a supporting surface.");
-        if (missed != 0) throw new InvalidOperationException(scene.name + " has unsupported route anchors.");
+                  $"{distance:F0} m between {guide.childCount} supported route anchors.");
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save " + scene.name + ".");
     }
 
-    static void ConfigureLook(ShapeMotor player, QuarterCamera camera, PaintTrail ink, int index)
+    static void ConfigureLook(ShapeMotor player, QuarterCamera camera, PaintTrail ink, Layout style)
     {
         var motor = new SerializedObject(player);
         var cube = (Transform)motor.FindProperty("cube").objectReferenceValue;
@@ -148,132 +177,12 @@ public static class LabCampaignBuilder
         var paint = new SerializedObject(ink); paint.FindProperty("inkMaterial").objectReferenceValue = wet;
         paint.ApplyModifiedPropertiesWithoutUndo();
         var framing = new SerializedObject(camera);
-        framing.FindProperty("distance").floatValue = index == 1 || index == 3 ? 7.5f : 6.9f;
-        framing.FindProperty("height").floatValue = index == 1 || index == 3 ? 6.4f : 5.9f;
-        framing.FindProperty("lookAhead").floatValue = index == 0 ? 2.35f : 2.7f;
-        framing.FindProperty("fieldOfView").floatValue = index == 2 ? 57.2f : 61.7f;
+        bool wideView = style is Layout.Slipstream or Layout.TransferWing;
+        framing.FindProperty("distance").floatValue = wideView ? 7.5f : 6.9f;
+        framing.FindProperty("height").floatValue = wideView ? 6.4f : 5.9f;
+        framing.FindProperty("lookAhead").floatValue = style == Layout.FirstMarks ? 2.35f : 2.7f;
+        framing.FindProperty("fieldOfView").floatValue = style == Layout.QuarterTurn ? 57.2f : 61.7f;
         framing.ApplyModifiedPropertiesWithoutUndo();
-    }
-
-    static void FirstMarks()
-    {
-        Deck("Arrival", 0, 0, 0, 6.4f, 8);
-        Barrier("Arrival paint wall", -3.05f, 0, 0, .25f, 2.5f, 6);
-        Way(0, 0, 0, 0, false, 0, "roll forward");
-        Deck("Measuring beam", 0, 0, 8, 1.65f, 8); Way(0, 0, 10, 0, false, 0, "one-metre cube steps");
-        Deck("Measuring station", 0, 0, 15, 6, 6); Checkpoint(0, 0, 15, 0, 1, "Line up the two jumps ahead.");
-        Arrow(0, 0, 16.6f, 0, false); Way(0, 0, 16, 0, false, 0, "align for stepping stones");
-        Deck("Stone A", 0, 0, 21, 3.2f, 3); Way(0, 0, 21, 0, false, 1, "jump");
-        Deck("Stone B", 2, 0, 25.4f, 3.2f, 3); Way(2, 0, 25.4f, 0, false, 2, "jump and steer right");
-        Deck("Brake station", 3, 0, 30, 6, 6); Checkpoint(3, 0, 30, 1, 2, "Turn right for the narrow bridge.");
-        Arrow(4.5f, 0, 30, 1, false); Way(4, 0, 30, 1, false, 0, "turn east");
-        Deck("East beam", 8.5f, 0, 30, 5, 1.8f); Way(8.5f, 0, 30, 1, false, 0, "cross beam");
-        Deck("East turn", 14, 0, 30, 6, 6); Arrow(14, 0, 31.5f, 0, false); Way(14, 0, 31, 0, false, 0, "turn north");
-        Deck("North stone A", 14, 0, 35.8f, 3.4f, 3); Way(14, 0, 35.8f, 0, false, 1, "jump");
-        Deck("North stone B", 14, 0, 40.5f, 3.4f, 3.2f); Way(14, 0, 40.5f, 0, false, 1, "jump");
-        Deck("West turn", 14, 0, 45.5f, 6, 7); Arrow(12.4f, 0, 45.5f, 3, false); Way(13, 0, 45.5f, 3, false, 0, "turn west");
-        Deck("West beam", 8.5f, 0, 45.5f, 5, 1.8f); Way(8.5f, 0, 45.5f, 3, false, 0, "brake on beam");
-        Deck("Final rest", 3, 0, 45.5f, 6, 6); Checkpoint(3, 0, 45.5f, 0, 3, "The exit is past two more jumps.");
-        Arrow(3, 0, 47, 0, false); Way(3, 0, 47, 0, false, 0, "face final stones");
-        Deck("Final stone A", 3, 0, 52, 3.4f, 3); Way(3, 0, 52, 0, false, 2, "double jump if needed");
-        Deck("Final stone B", 3, 0, 56.6f, 3.4f, 3); Way(3, 0, 56.6f, 0, false, 1, "jump");
-        Deck("Exit corridor", 3, 0, 63, 5.2f, 10); Arrow(3, 0, 60.5f, 0, false);
-        Way(3, 0, 61, 0, false, 1, "enter corridor");
-    }
-
-    static void Slipstream()
-    {
-        Deck("Acceleration bay", -9, 0, 0, 6, 10);
-        Barrier("Acceleration bay paint wall", -11.9f, 0, 0, .25f, 2.5f, 7);
-        Way(-9, 0, 0, 0, true, 0, "switch to ball");
-        Deck("Runway", -9, 0, 10, 5, 10); Checkpoint(-9, 0, 9, 0, 1, "Switch to the ball and build speed through the dip.");
-        Arrow(-9, 0, 12, 0, false); Way(-9, 0, 13, 0, true, 0, "accelerate downhill");
-        Ramp("Downhill", V(-9, 0, 15), V(-9, -2, 23), 5);
-        Deck("Valley", -9, -2, 24.5f, 5, 3); Way(-9, -2, 24.5f, 0, true, 0, "hold speed in valley");
-        Ramp("First launch", V(-9, -2, 26), V(-9, 3.8f, 34), 5, launch: true);
-        Deck("Launch landing", -9, 0, 48.5f, 6, 7); Way(-9, 0, 48.5f, 0, true, 0, "ride the ramp to the landing");
-        Deck("Brake platform", -9, 0, 55, 6, 6, 1); Checkpoint(-9, 0, 55, 1, 2, "Switch to cube to stop, then turn right.");
-        LandingWall("First launch backstop", -9, 58, 6);
-        Arrow(-7.5f, 0, 55, 1, false); Way(-8, 0, 55, 1, false, 0, "brake and turn east");
-        Deck("Brake beam", -3, 0, 55, 6, 1.8f); Way(-3, 0, 55, 1, false, 0, "cross beam");
-        Deck("Brake stone A", 2.8f, 0, 55, 4, 4, 1); Way(2.8f, 0, 55, 1, false, 1, "small jump");
-        Deck("Brake stone B", 8, 0, 55, 4, 4, 1); Way(8, 0, 55, 1, false, 1, "small jump");
-        Deck("Second launch rest", 13, 0, 55, 6, 6); Checkpoint(13, 0, 55, 0, 3, "Face forward, switch to ball, and use the ramp.");
-        Arrow(13, 0, 56.5f, 0, false); Way(13, 0, 56, 0, true, 0, "turn north and accelerate");
-        Deck("Second runway", 13, 0, 62, 4.8f, 8); Way(13, 0, 63, 0, true, 0, "keep speed");
-        Ramp("Second launch", V(13, 0, 66), V(13, 4.5f, 73), 4.8f, launch: true);
-        Deck("Exit corridor", 13, 0, 90.4f, 5.2f, 12.8f); Way(13, 0, 88, 0, true, 0, "land and enter corridor");
-    }
-
-    static BoxCollider QuarterTurn()
-    {
-        Deck("Compass start", 0, 0, 0, 6, 8);
-        Barrier("Compass paint wall", -2.9f, 0, 0, .25f, 2.5f, 6);
-        Way(0, 0, 0, 0, false, 0, "head north");
-        Deck("North beam", 0, 0, 8, 1.8f, 8); Way(0, 0, 10, 0, false, 0, "cross north");
-        Deck("East junction", 0, 0, 15, 6, 6, 1); Arrow(1.5f, 0, 15, 1, false); Way(1, 0, 15, 1, false, 0, "turn east");
-        Deck("East beam", 5, 0, 15, 4, 1.8f); Way(5, 0, 15, 1, false, 0, "cross east beam");
-        Deck("East stone", 10, 0, 15, 3.2f, 3.2f, 1); Way(10, 0, 15, 1, false, 1, "jump east");
-        Deck("North junction", 16, 0, 15, 6, 7); Checkpoint(16, 0, 15, 0, 1, "Turn north and cross the stepping stones.");
-        Way(16, 0, 15, 1, false, 1, "jump to the north junction");
-        Arrow(16, 0, 16.7f, 0, false); Way(16, 0, 17, 0, false, 0, "turn north");
-        Deck("North stone A", 16, 0, 21.5f, 3.2f, 3.2f); Way(16, 0, 21.5f, 0, false, 1, "jump");
-        Deck("North stone B", 16, 0, 26.35f, 3.2f, 3.2f); Way(16, 0, 26.35f, 0, false, 1, "jump");
-        Deck("West junction", 16, 0, 33, 7, 7, 3); Way(16, 0, 33, 0, false, 1, "jump to the west junction");
-        Arrow(14.3f, 0, 33, 3, false); Way(15, 0, 33, 3, false, 0, "turn west");
-        Deck("West beam", 10.45f, 0, 33, 4.1f, 1.8f); Way(10.45f, 0, 33, 3, false, 0, "cross west beam");
-        foreach (float x in new[] { 5.4f, .5f, -4.5f }) { Deck("West stone", x, 0, 33, 3.2f, 3.2f, 3); Way(x, 0, 33, 3, false, 1, "jump west"); }
-        Deck("South junction", -11, 0, 33, 7, 7); Checkpoint(-11, 0, 33, 2, 2, "Turn south and follow the inside of the divider.");
-        Way(-11, 0, 33, 3, false, 1, "jump to the south junction");
-        Arrow(-11, 0, 31.5f, 2, false); Way(-11, 0, 31.5f, 2, false, 0, "turn south");
-        Deck("South beam", -11, 0, 26.8f, 1.8f, 5.4f); Way(-11, 0, 26.8f, 2, false, 0, "cross south beam");
-        Deck("South stone", -11, 0, 21.1f, 3.2f, 3.2f, 3); Way(-11, 0, 21.1f, 2, false, 1, "jump south");
-        Arrow(-11.5f, 0, 21.1f, 3, false); Way(-11.5f, 0, 21.1f, 3, false, 0, "turn west");
-        Deck("Return junction", -19.7f, 0, 21.1f, 7, 6); Checkpoint(-19.7f, 0, 21.1f, 0, 3, "Face north for the outer return.");
-        Way(-19.7f, 0, 21.1f, 3, false, 2, "double jump around the divider");
-        Arrow(-19.7f, 0, 22.15f, 0, false); Way(-19.7f, 0, 22.1f, 0, false, 0, "turn north");
-        Deck("Return beam", -19.7f, 0, 28.6f, 1.8f, 9); Way(-19.7f, 0, 29.8f, 0, false, 0, "cross return beam");
-        Deck("Return stone A", -19.7f, 0, 36.05f, 3.2f, 3.2f); Way(-19.7f, 0, 36.05f, 0, false, 1, "jump");
-        Deck("Return stone B", -19.7f, 0, 40.6f, 3.2f, 3.2f); Way(-19.7f, 0, 40.6f, 0, false, 1, "jump");
-        Deck("Final junction", -19.7f, 0, 47.05f, 6, 7, 1); Way(-19.7f, 0, 47.05f, 0, false, 1, "jump past the divider");
-        Arrow(-18.2f, 0, 47.05f, 1, false); Way(-18.7f, 0, 47.05f, 1, false, 0, "turn east");
-        Deck("Final east beam", -14.35f, 0, 47.05f, 4.7f, 1.8f); Way(-14.35f, 0, 47.05f, 1, false, 0, "cross east");
-        Deck("Final stone A", -9, 0, 47.05f, 3.2f, 3.2f, 1); Way(-9, 0, 47.05f, 1, false, 1, "jump");
-        Deck("Final stone B", -4.4f, 0, 47.05f, 3.2f, 3.2f, 1); Way(-4.4f, 0, 47.05f, 1, false, 1, "jump");
-        Deck("Exit approach", 1.5f, 0, 47.05f, 5, 6); Way(1.5f, 0, 47.05f, 1, false, 1, "jump to the exit approach");
-        Arrow(1.5f, 0, 48.55f, 0, false); Way(1.5f, 0, 48.05f, 0, false, 0, "turn north");
-        Deck("Exit stone A", 1.5f, 0, 53.05f, 3.4f, 3); Way(1.5f, 0, 53.05f, 0, false, 1, "jump");
-        Deck("Exit stone B", 1.5f, 0, 57.55f, 3.4f, 3); Way(1.5f, 0, 57.55f, 0, false, 1, "jump");
-        Deck("Exit corridor", 1.5f, 0, 65.55f, 5.2f, 10); Way(1.5f, 0, 63.55f, 0, false, 1, "enter corridor");
-
-        return SwitchbackDivider();
-    }
-
-    static void TransferWing()
-    {
-        Deck("Transfer arrival", 0, 0, 0, 6, 8);
-        Barrier("Transfer paint wall", -2.9f, 0, 0, .25f, 2.5f, 6);
-        Way(0, 0, 0, 0, false, 0, "head north");
-        Deck("Precision beam", 0, 0, 8, 1.65f, 8); Way(0, 0, 10, 0, false, 0, "cross beam");
-        Deck("Transfer stone A", 0, 0, 18, 3.2f, 3); Way(0, 0, 18, 0, false, 2, "double jump");
-        Deck("Transfer stone B", 1.8f, 0, 22, 3.2f, 3.2f); Way(1.8f, 0, 22, 0, false, 1, "jump and steer");
-        Deck("Transfer rest", 2, 0, 25.5f, 6, 3.8f); Checkpoint(2, 0, 25.5f, 1, 1, "Turn right, then prepare to build ball speed.");
-        Arrow(3.5f, 0, 25.5f, 1, false); Way(3, 0, 25.5f, 1, false, 0, "turn east");
-        Deck("Transfer beam", 8, 0, 25.5f, 6, 1.8f); Way(8, 0, 25.5f, 1, false, 0, "cross beam");
-        Deck("Runway turn", 14, 0, 25.5f, 6, 7); Arrow(14, 0, 27.3f, 0, false); Way(14, 0, 27, 0, true, 0, "turn north, switch to ball");
-        Deck("Transfer runway", 14, 0, 34, 5, 10); Way(14, 0, 36, 0, true, 0, "accelerate");
-        Ramp("Transfer launch", V(14, 0, 39), V(14, 4.6f, 47), 5, launch: true);
-        Deck("Transfer landing", 14, 0, 61, 6, 6); Way(14, 0, 61, 0, true, 0, "land from ramp");
-        Deck("Switchback rest", 14, 0, 66.5f, 6, 5, 3); Checkpoint(14, 0, 66.5f, 3, 2, "Switch to cube to stop, then turn west.");
-        LandingWall("Transfer launch backstop", 14, 69, 6);
-        Arrow(12.5f, 0, 66.5f, 3, false); Way(13, 0, 66.5f, 3, false, 0, "brake and turn west");
-        foreach (float x in new[] { 9f, 4f, -1f, -6f }) { Deck("Switchback stone", x, 0, 66.5f, 3.4f, 3.4f, 3); Way(x, 0, 66.5f, 3, false, 1, "jump west"); }
-        Deck("Climb rest", -11.5f, 0, 66.5f, 7, 7); Checkpoint(-11.5f, 0, 66.5f, 0, 3, "The final platforms rise; use the second jump if needed.");
-        Arrow(-11.5f, 0, 68, 0, false); Way(-11.5f, 0, 67.5f, 0, false, 0, "turn north");
-        Deck("Climb A", -11.5f, .7f, 72, 3.4f, 3); Way(-11.5f, .7f, 72, 0, false, 1, "jump up");
-        Deck("Climb B", -11.5f, 1.4f, 76.2f, 3.4f, 3); Way(-11.5f, 1.4f, 76.2f, 0, false, 1, "jump up");
-        Deck("Climb C", -11.5f, 2.1f, 80.4f, 3.4f, 3); Way(-11.5f, 2.1f, 80.4f, 0, false, 1, "jump up");
-        Deck("Exit corridor", -11.5f, 2.1f, 87.2f, 5.2f, 9.6f); Way(-11.5f, 2.1f, 86, 0, false, 1, "enter corridor");
     }
 
     static void Deck(string name, float x, float top, float z, float width, float length, int heading = -1)
@@ -496,285 +405,6 @@ public static class LabCampaignBuilder
         s.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void BuildRoom(Transform lab, Transform camera, float centreX, float halfWidth, float near, float far, int style,
-        Vector3? exit = null, BoxCollider divider = null, Transform player = null)
-    {
-        bool playable = exit.HasValue;
-        bool training = playable && style == 0;
-        float mid = (near + far) * .5f, length = far - near;
-        float floor = playable ? ServiceFloor : -1.04f;
-        float ceiling = style == 2 ? 12.2f : 10.1f;
-        float height = ceiling - floor, middleY = (ceiling + floor) * .5f;
-        float left = centreX - halfWidth, right = centreX + halfWidth;
-        Material panel = materials["Room panel " + style];
-
-        Transform Side(string name, Vector3 position, Vector3 inward, float width, float tall, bool bothSides = false)
-        {
-            var wall = Wall(name, lab, position, inward, width, tall, materials["Seam"]);
-            PanelWall(wall, panel, bothSides);
-            foreach (var surface in wall.GetComponentsInChildren<MeshRenderer>())
-                surface.shadowCastingMode = ShadowCastingMode.Off;
-            return wall;
-        }
-
-        var west = Side("West wall", V(left, middleY, mid), Vector3.right, length, height);
-        var east = Side("East wall", V(right, middleY, mid), Vector3.left, length, height);
-        var entry = Side("Entry wall", V(centreX, middleY, near), Vector3.forward, halfWidth * 2, height);
-        var roof = Wall("Ceiling", lab, V(centreX, ceiling, mid), Vector3.down, halfWidth * 2, length, panel);
-        roof.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        Transform rear;
-        if (exit is Vector3 threshold)
-        {
-            rear = Group("Far wall", lab, V(centreX, middleY, far));
-            rear.rotation = Quaternion.Euler(0, 180, 0);
-            float leftJamb = threshold.x - PortalHalfWidth, rightJamb = threshold.x + PortalHalfWidth;
-            float soffit = threshold.y + PortalHeight;
-            Side("Portal west", V((left + leftJamb) * .5f, middleY, far), Vector3.back,
-                leftJamb - left, height).SetParent(rear, true);
-            Side("Portal east", V((right + rightJamb) * .5f, middleY, far), Vector3.back,
-                right - rightJamb, height).SetParent(rear, true);
-            Side("Portal above", V(threshold.x, (ceiling + soffit) * .5f, far), Vector3.back,
-                PortalHalfWidth * 2, ceiling - soffit).SetParent(rear, true);
-            float sill = threshold.y - .52f;
-            Side("Portal below", V(threshold.x, (floor + sill) * .5f, far), Vector3.back,
-                PortalHalfWidth * 2, sill - floor).SetParent(rear, true);
-        }
-        else
-        {
-            rear = Side("Far wall", V(centreX, middleY, far), Vector3.back, halfWidth * 2, height);
-        }
-
-        const float partitionEnd = 20f;
-        var walls = new List<Transform> { west, east, entry, rear };
-        Transform partition = null;
-        if (training)
-        {
-            partition = Side("Training bay wall", V(6.5f, middleY, (near + partitionEnd) * .5f), Vector3.left,
-                partitionEnd - near, height, bothSides: true);
-        }
-        if (camera.TryGetComponent<QuarterCamera>(out var quarterCamera))
-        {
-            var framing = new SerializedObject(quarterCamera);
-            framing.FindProperty("framingWall").objectReferenceValue = partition ? partition.GetComponent<BoxCollider>() : null;
-            framing.ApplyModifiedPropertiesWithoutUndo();
-        }
-        walls.Add(roof);
-        var cutaway = new SerializedObject(lab.gameObject.AddComponent<LabWalls>());
-        cutaway.FindProperty("viewingCamera").objectReferenceValue = camera;
-        cutaway.FindProperty("divider").objectReferenceValue = divider;
-        cutaway.FindProperty("viewTarget").objectReferenceValue = player;
-        var wallList = cutaway.FindProperty("walls");
-        wallList.arraySize = walls.Count;
-        for (int i = 0; i < walls.Count; i++)
-            wallList.GetArrayElementAtIndex(i).objectReferenceValue = walls[i];
-        cutaway.ApplyModifiedPropertiesWithoutUndo();
-
-        var lights = Group("Playroom night-lights", lab, Vector3.zero);
-        Color lightColor = SoftPlayroomArt.Tint("ffe2bb");
-        for (float z = near + 4.7f; z < far - 1.3f; z += 6.9f)
-        {
-            var nearEast = partition && z < partitionEnd ? partition : east;
-            foreach (var wall in new[] { west, nearEast })
-            {
-                Vector3 target = playable
-                    ? route.OrderBy(p => Mathf.Abs(p.z - z) + .30f * Mathf.Abs(p.x - wall.position.x)).First()
-                    : V(3.3f, -.2f, Mathf.Clamp(z, -1.5f, 6f));
-                target.z = Mathf.Clamp(target.z, z - 4f, z + 4f);
-                float drop = Mathf.Clamp(Mathf.Abs(target.x - wall.position.x) * .53f, 3.5f, 6.5f);
-                float lampHeight = Mathf.Clamp(target.y + drop * .75f, 2.92f, ceiling - 1.1f);
-                Vector3 point = V(wall.position.x, lampHeight, z) + wall.forward * .29f;
-                target.y -= Mathf.Clamp((target.y - floor) * .45f, 0f, 2.2f);
-                float squareDistance = (point - target).sqrMagnitude;
-                float intensity = Mathf.Clamp(.84f * squareDistance, 20f, 205f);
-                AimWallLamp(wall, lights, point, target, lightColor, intensity, Mathf.Max(13f, Mathf.Sqrt(squareDistance) + 8.5f));
-            }
-        }
-        var destination = exit ?? V(3.3f, -.4f, .5f);
-        if (playable)
-        {
-            Vector3 apron = V(destination.x - 2.95f, destination.y + 3.0f, far - .21f);
-            AimWallLamp(rear, lights, apron, destination + Vector3.back * 2.1f, lightColor, 24f, 12f);
-        }
-
-        ServiceTiles(lab, V(centreX, floor, mid), halfWidth, length * .5f);
-
-        if (playable)
-        {
-            var basin = Group("Service floor contact", lab, V(centreX, floor - .15f, mid));
-            var zone = basin.gameObject.AddComponent<StageZone>();
-            basin.GetComponent<BoxCollider>().size = V(halfWidth * 2, .3f, length);
-            var properties = new SerializedObject(zone);
-            properties.FindProperty("flow").objectReferenceValue = flow;
-            properties.FindProperty("kind").enumValueIndex = (int)ZoneKind.ServiceFloor;
-            properties.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        for (float z = near + 8; z < far - 3; z += 17.2f)
-        {
-            float edge = training && z < partitionEnd ? 4.5f : halfWidth * .64f;
-            float origin = training && z < partitionEnd ? 0f : centreX;
-            foreach (int side in new[] { -1, 1 })
-                Drain(lab, V(origin + edge * side, floor + .012f, z));
-        }
-
-        RenderSettings.sun = null;
-        RenderSettings.skybox = null;
-        RenderSettings.fog = false;
-        camera.GetComponent<Camera>().GetUniversalAdditionalCameraData().renderShadows = false;
-        var bounds = new Bounds(V(centreX, middleY, mid + 2.5f), V(halfWidth * 2 + 2f, height + 4f, length + 9f));
-        ConfigurePlayroomLighting(lab, bounds, player, Object.FindFirstObjectByType<LabExitDoor>()?.Shutter);
-
-        string scene = SceneManager.GetActiveScene().name;
-        if (exit.HasValue)
-        {
-            float span = length * .5f + 5f;
-            Vector3 start = route[0];
-            AddRoomProbe(lab, scene + " entry", V(start.x, floor + 3f, near + length * .26f),
-                V(halfWidth * 2 + 3, height, span), V(centreX, middleY, near + length * .24f));
-            AddRoomProbe(lab, scene + " exit", V(destination.x, destination.y + 1.65f, far - 6.5f),
-                V(halfWidth * 2 + 3, height, span), V(centreX, middleY, far - length * .23f));
-        }
-        else
-        {
-            AddRoomProbe(lab, scene, V(2, 1.2f, 3), V(halfWidth * 2 + 2, height, length + 2),
-                V(centreX, middleY, mid));
-        }
-        var volume = Group("Playroom grade", lab, Vector3.zero).gameObject.AddComponent<Volume>();
-        volume.isGlobal = true;
-        volume.sharedProfile = SoftPlayroomArt.Grade();
-    }
-
-    static void ConfigurePlayroomLighting(Transform lab, Bounds bounds, Transform focus, Transform shutter)
-    {
-        var roots = SceneManager.GetActiveScene().GetRootGameObjects();
-        var bulbs = roots.SelectMany(root => root.GetComponentsInChildren<Light>(true)).ToArray();
-        foreach (Light bulb in bulbs)
-            bulb.enabled = false;
-
-        var room = new List<MeshFilter>();
-        var moving = new List<MeshFilter>();
-        foreach (MeshFilter filter in roots.SelectMany(root => root.GetComponentsInChildren<MeshFilter>(true)))
-        {
-            var renderer = filter.GetComponent<MeshRenderer>();
-            if (!renderer || !filter.sharedMesh || renderer.shadowCastingMode == ShadowCastingMode.Off)
-                continue;
-            Transform mesh = filter.transform;
-            if ((focus && mesh.IsChildOf(focus) && !mesh.IsChildOf(course)) || (shutter && mesh.IsChildOf(shutter)))
-                moving.Add(filter);
-            else if (renderer.enabled && filter.gameObject.activeInHierarchy)
-                room.Add(filter);
-        }
-        var shader = Shader.Find("Inkshift/Course Surface");
-        lab.gameObject.AddComponent<PlayroomLighting>().Configure(shader, bounds,
-            focus ? focus : lab, room.ToArray(), moving.ToArray(), bulbs);
-    }
-
-    static void AddRoomProbe(Transform lab, string name, Vector3 capture, Vector3 bounds, Vector3 centre)
-    {
-        var probe = Group(name, lab, capture).gameObject.AddComponent<ReflectionProbe>();
-        probe.mode = ReflectionProbeMode.Custom;
-        probe.customBakedTexture = SoftPlayroomArt.StudioReflection();
-        probe.size = bounds;
-        probe.center = centre - capture;
-        probe.boxProjection = true;
-        probe.intensity = .78f;
-        probe.resolution = 128;
-        probe.farClipPlane = 56;
-        probe.renderDynamicObjects = true;
-    }
-
-    static void ServiceTiles(Transform lab, Vector3 centre, float halfWidth, float halfLength)
-    {
-        const float atlasMetres = 4f;
-        var floor = Group("Indigo service mat", lab, centre);
-        string meshName = SceneManager.GetActiveScene().name + " service floor";
-        string path = "Assets/Inkshift/Art/Soft Playroom/Meshes/" + meshName + ".asset";
-        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-        if (!mesh)
-        {
-            mesh = new Mesh { name = meshName };
-            AssetDatabase.CreateAsset(mesh, path);
-        }
-        mesh.Clear();
-        mesh.vertices = new[] { V(-halfWidth, 0, -halfLength), V(-halfWidth, 0, halfLength),
-            V(halfWidth, 0, halfLength), V(halfWidth, 0, -halfLength) };
-        mesh.uv = mesh.vertices.Select(p => V2((centre.x + p.x) / atlasMetres, (centre.z + p.z) / atlasMetres)).ToArray();
-        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-        mesh.RecalculateNormals();
-        mesh.RecalculateTangents();
-        EditorUtility.SetDirty(mesh);
-        floor.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var renderer = floor.gameObject.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = materials["Rubber"];
-        renderer.shadowCastingMode = ShadowCastingMode.Off;
-    }
-
-    static Transform Wall(string name, Transform parent, Vector3 position, Vector3 inward, float width, float height,
-        Material material, float thickness = .34f, bool collider = true)
-    {
-        var wall = Block(name, parent, position, V(width, height, thickness), material, collider).transform;
-        wall.rotation = Quaternion.LookRotation(inward, inward == Vector3.down ? Vector3.forward : Vector3.up);
-        return wall;
-    }
-
-    static void PanelWall(Transform wall, Material panelFinish, bool bothSides = false)
-    {
-        // Recess the backing while keeping the collision and paint planes in place.
-        const float recess = .10f;
-        wall.TryGetComponent<BoxCollider>(out var collider);
-        Vector3 originalSize = wall.localScale;
-        if (bothSides)
-        {
-            float backingDepth = originalSize.z - recess * 2f;
-            wall.localScale = V(originalSize.x, originalSize.y, backingDepth);
-            if (collider)
-            {
-                float depthScale = originalSize.z / backingDepth;
-                collider.center = Vector3.Scale(collider.center, V(1, 1, depthScale));
-                collider.size = Vector3.Scale(collider.size, V(1, 1, depthScale));
-            }
-        }
-        else
-        {
-            wall.position -= wall.forward * recess;
-            if (collider)
-                collider.center += Vector3.forward * (recess / originalSize.z);
-        }
-
-        wall.GetComponent<MeshRenderer>().sharedMaterial = materials["Seam"];
-        PlaceWallPanels(wall, panelFinish, 1);
-        if (bothSides)
-        {
-            PlaceWallPanels(wall, materials["Partition lilac"], -1);
-            var crown = SoftPlayroomArt.Units(wall, "Padded divider edge");
-            SoftPlayroomArt.Cushion("Mint top cushion", crown, V(0, originalSize.y * .5f - .047f, 0),
-                V(originalSize.x - .021f, .11f, originalSize.z + .009f), materials["Partition mint"], .15f, .044f);
-        }
-    }
-
-    static void PlaceWallPanels(Transform wall, Material panelFinish, int side)
-    {
-        Vector3 size = wall.localScale;
-        int columns = Mathf.Max(1, Mathf.RoundToInt(size.x / 4.8f));
-        int rows = Mathf.Max(1, Mathf.RoundToInt(size.y / 3.65f));
-        float width = size.x / columns, height = size.y / rows;
-        var skin = SoftPlayroomArt.Units(wall, side > 0 ? "Front foam panels" : "Reverse foam panels");
-        Quaternion rotation = side > 0 ? Quaternion.identity : Quaternion.Euler(0, 180, 0);
-        SoftPlayroomArt.Visual("Continuous lilac foam joint", skin, V(0, 0, side * (size.z * .5f + .060f)),
-            rotation, SoftPlayroomArt.Box(size.x - .03f, size.y - .034f, .062f, .12f, .019f), materials["Seam"]);
-        for (int row = 0; row < rows; row++)
-        for (int column = 0; column < columns; column++)
-        {
-            int edges = (row > 0 ? 1 : 0) | (column < columns - 1 ? 2 : 0) |
-                (row < rows - 1 ? 4 : 0) | (column > 0 ? 8 : 0);
-            float x = (column + .5f) * width - size.x * .5f;
-            float y = (row + .5f) * height - size.y * .5f;
-            Vector3 centre = V(side * x, y, side * (size.z * .5f + .044f));
-            SoftPlayroomArt.Visual("Interlocking EVA panel", skin, centre, rotation,
-                SoftPlayroomArt.Interlock(width, height, .108f, edges), panelFinish);
-        }
-    }
-
     static void PlaceDeckPlates(Transform deck, float width, float length)
     {
         const float inset = .032f, seam = .014f, padDepth = .184f;
@@ -799,47 +429,6 @@ public static class LabCampaignBuilder
             SoftPlayroomArt.Cushion("Butter EVA cushion", art, centre,
                 V(padWidth, padDepth, padLength), materials["Deck"], tile ? .089f : .238f, tile ? .038f : .069f);
         }
-    }
-
-    static void Drain(Transform parent, Vector3 position)
-    {
-        var drain = Group("Soft mat drain", parent, position);
-        SoftPlayroomArt.Cushion("Violet drain surround", drain, Vector3.zero,
-            V(1.10f, .042f, .76f), materials["Frame"], .14f, .018f);
-        for (int slot = -2; slot <= 2; slot++)
-            SoftPlayroomArt.Cushion("Drain slot", drain, V(slot * .16f, .025f, 0),
-                V(.089f, .018f, .53f), materials["Rubber"], .043f, .007f);
-    }
-
-    static void AimWallLamp(Transform wall, Transform lights, Vector3 mountPoint, Vector3 target,
-        Color color, float intensity, float range)
-    {
-        var mount = SoftPlayroomArt.Units(wall, "Opal night-light mount");
-        mount.position = mountPoint;
-        var cradle = Group("Downward lamp cradle", mount, Vector3.zero);
-        cradle.localRotation = Quaternion.Euler(11, 0, 0);
-        var housing = SoftPlayroomArt.Visual("Rounded violet lamp housing", cradle, Vector3.zero, Quaternion.identity,
-            SoftPlayroomArt.LampHousing(), materials["Frame"]);
-        var diffuser = SoftPlayroomArt.Visual("Warm opal diffuser", cradle, V(0, -.052f, .115f),
-            Quaternion.identity, SoftPlayroomArt.Dome(), materials["Opal"]);
-        housing.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        diffuser.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        Vector3 source = cradle.TransformPoint(V(0, -.1f, .36f));
-        Spot(lights, source, target, color, intensity, range, 76f);
-        var wash = Group("Opal wall spill", lights, source - Vector3.up * .10f).gameObject.AddComponent<Light>();
-        wash.type = LightType.Point;
-        wash.color = color;
-        wash.range = 2.4f;
-        wash.intensity = 1.65f;
-    }
-
-    static void Spot(Transform parent, Vector3 at, Vector3 target, Color color, float intensity, float range, float angle)
-    {
-        var light = Group("Warm angled beam", parent, at).gameObject.AddComponent<Light>();
-        light.type = LightType.Spot; light.transform.rotation = Quaternion.LookRotation(target - at);
-        light.color = color; light.intensity = intensity; light.range = range;
-        light.spotAngle = angle; light.innerSpotAngle = angle * .62f;
-        light.shadows = LightShadows.None;
     }
 
     static BoxCollider SwitchbackDivider()
@@ -901,9 +490,9 @@ public static class LabCampaignBuilder
     static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
     static Vector2 V2(float x, float y) => new Vector2(x, y);
 
-    static void BuildTitle()
+    static void BuildTitle(string path)
     {
-        var scene = EditorSceneManager.OpenScene(SceneDir + "InkshiftTitle.unity");
+        var scene = EditorSceneManager.OpenScene(path);
         var exhibit = GameObject.Find("Paint lab exhibit");
         var camera = Camera.main;
         var gameFlow = Object.FindFirstObjectByType<GameFlow>();
@@ -926,65 +515,10 @@ public static class LabCampaignBuilder
         course = Group("Laboratory display", exhibit.transform, Vector3.zero); platformCount = 0;
         Deck("Exhibit plinth", 3.3f, -.4f, .5f, 6, 8);
         var lab = Group("Laboratory backdrop", null, Vector3.zero);
-        BuildRoom(lab, camera.transform, 0, 12, -11, 19, 0, player: exhibit.transform);
+        BuildRoom(lab, camera.transform, 0, 12, -11, 19, Layout.FirstMarks, player: exhibit.transform);
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene))
             throw new InvalidOperationException("Could not save " + scene.name + ".");
-    }
-
-    static void UpdateCampaign()
-    {
-        var campaign = AssetDatabase.LoadAssetAtPath<Campaign>("Assets/Inkshift/Campaign.asset");
-        var s = new SerializedObject(campaign); var stages = s.FindProperty("stages");
-        string[] titles = { "First Marks", "Slipstream", "Quarter Turn", "Transfer Wing" };
-        string[] focus = { "CUBE STEPS   /   DOUBLE JUMP", "BALL SPEED   /   RAMP FLIGHT", "FOUR HEADINGS   /   TURNING", "FULL ROUTE   /   RISING PLATFORMS" };
-        string[] briefs = {
-            "Flip one cube length at a time. Jump between stones, and use Q / E to turn at the junctions.",
-            "Switch to ball and build speed through the dip. Switch back to cube to brake at the next station.",
-            "Follow the arrows through all four headings. Q and E turn the camera; W follows its new direction.",
-            "Cross the beams, take the ball ramp, then brake and climb. Choose the shape that suits each section."
-        };
-        for (int i = 0; i < titles.Length; i++)
-        {
-            var item = stages.GetArrayElementAtIndex(i);
-            item.FindPropertyRelative("Title").stringValue = titles[i];
-            item.FindPropertyRelative("Focus").stringValue = focus[i];
-            item.FindPropertyRelative("Brief").stringValue = briefs[i];
-        }
-        s.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(campaign);
-    }
-
-    [MenuItem("Inkshift/Validate laboratory routes")]
-    public static void ValidateCurrentRoute()
-    {
-        guide = GameObject.Find("Route Guide (ordered test anchors)")?.transform;
-        if (!guide) throw new InvalidOperationException("Open a laboratory route first.");
-        Physics.SyncTransforms();
-        int missed = CheckAnchors(true);
-        Debug.Log($"{SceneManager.GetActiveScene().name}: {guide.childCount} ordered anchors; {missed} unsupported.");
-    }
-
-    static int CheckAnchors(bool log)
-    {
-        int missing = 0;
-        foreach (Transform waypoint in guide)
-        {
-            if (!FloorAt(waypoint.position, out _))
-            {
-                missing++;
-                Debug.LogWarning("No route support below " + waypoint.name + " at " + waypoint.position, waypoint);
-            }
-            else if (log) Debug.Log("Supported: " + waypoint.name, waypoint);
-        }
-        return missing;
-    }
-
-    static bool FloorAt(Vector3 point, out BoxCollider floor)
-    {
-        if (Physics.Raycast(point + Vector3.up * 2, Vector3.down, out var hit, 3f, 1, QueryTriggerInteraction.Ignore)
-            && hit.collider is BoxCollider box && hit.normal.y > .65f)
-        { floor = box; return true; }
-        floor = null; return false;
     }
 
     // Marks suggested edge positions, so a test follows the route from edge to edge rather than jumping from pad centres.
@@ -994,7 +528,7 @@ public static class LabCampaignBuilder
         {
             var destination = guide.GetChild(i); var previous = guide.GetChild(i - 1);
             if (!(destination.name.Contains(" | J1 | ") || destination.name.Contains(" | J2 | "))) continue;
-            if (!FloorAt(previous.position, out var startFloor) || !FloorAt(destination.position, out var endFloor)) continue;
+            if (!FloorAt(previous, out var startFloor) || !FloorAt(destination, out var endFloor)) continue;
             if (startFloor == endFloor) continue;
             Vector3 direction = destination.position - previous.position; direction.y = 0;
             if (direction.sqrMagnitude < .01f) continue;
