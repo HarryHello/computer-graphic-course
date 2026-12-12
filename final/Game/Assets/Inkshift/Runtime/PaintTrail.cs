@@ -335,6 +335,10 @@ namespace Inkshift
             var key = new FaceKey(box, face);
             if (surfaces.TryGetValue(key, out Surface existing))
                 return existing;
+            // The ground probe can reach the basin one step before the collision.
+            // A regular footprint would show through the holes in the melting gel.
+            if (box.TryGetComponent(out StageZone zone) && zone.Kind == ZoneKind.ServiceFloor)
+                return null;
             if (surfaces.Count >= MaxSurfaces || TexelBudget - allocatedTexels < 24 * 24)
                 return null;
 

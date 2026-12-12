@@ -1,5 +1,5 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Inkshift
 {
@@ -10,13 +10,11 @@ namespace Inkshift
         [SerializeField] Transform airSpin;
 
         const float SpinDuration = 0.27f;
-        static readonly int Dissolve = Shader.PropertyToID("_Dissolve");
 
         ShapeMotor player;
-        Renderer[] surfaces;
-        ShadowCastingMode[] shadows;
-        MaterialPropertyBlock properties;
-        bool melting;
+        GelSurface gel;
+        MeshFilter melting;
+        Mesh originalShape;
         float stretch;
         float stretchVelocity;
         float spinTime = SpinDuration;
@@ -25,11 +23,7 @@ namespace Inkshift
         void Awake()
         {
             player = GetComponent<ShapeMotor>();
-            surfaces = elasticPose.GetComponentsInChildren<Renderer>(true);
-            shadows = new ShadowCastingMode[surfaces.Length];
-            for (int i = 0; i < surfaces.Length; i++)
-                shadows[i] = surfaces[i].shadowCastingMode;
-            properties = new MaterialPropertyBlock();
+            gel = new GelSurface();
         }
 
         void OnEnable()
@@ -42,7 +36,10 @@ namespace Inkshift
         {
             player.Feedback -= React;
             player.Relocated -= ResetPose;
+            ResetPose();
         }
+
+        void OnDestroy() => Destroy(gel.Mesh);
 
         void React(SoundCue cue)
         {
@@ -102,35 +99,37 @@ namespace Inkshift
             }
         }
 
-        public void SetMelt(float progress)
+        public IEnumerator Melt(float floor, Vector3 velocity)
         {
-            melting = true;
-            float collapse = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .62f, progress));
-            float height = Mathf.Lerp(1f, .055f, collapse);
-            float width = Mathf.Lerp(1f, 1.58f, collapse);
-            airSpin.localRotation = Quaternion.identity;
-            elasticPose.localScale = new Vector3(width, height, width);
-            elasticPose.localPosition = Vector3.up * ((height - 1f) * (player.IsBall ? .46f : .5f));
-            ApplyDissolve(Mathf.InverseLerp(.16f, 1f, progress));
-        }
-
-        void ApplyDissolve(float amount)
-        {
-            for (int i = 0; i < surfaces.Length; i++)
+            // Keep the active renderer, so its gel finish and moving shadow both
+            // follow the liquid. Work in floor space regardless of the last roll.
+            melting = elasticPose.GetComponentInChildren<MeshFilter>();
+            originalShape = melting.sharedMesh;
+            Vector3 origin = transform.position;
+            origin.y = floor;
+            Matrix4x4 toLocal = melting.transform.worldToLocalMatrix * Matrix4x4.Translate(origin);
+            velocity.y = 0f;
+            Vector3 drift = Vector3.ClampMagnitude(velocity * .055f, .45f);
+            float phase = Mathf.Repeat(origin.x * .37f + origin.z * .23f, 1f);
+            melting.sharedMesh = gel.Mesh;
+            for (float time = 0f; time < GelMelt.Duration && melting; time += Time.deltaTime)
             {
-                var renderer = surfaces[i];
-                renderer.GetPropertyBlock(properties);
-                properties.SetFloat(Dissolve, amount);
-                renderer.SetPropertyBlock(properties);
-                renderer.shadowCastingMode = amount > .30f ? ShadowCastingMode.Off : shadows[i];
+                GelMelt.Draw(gel, time, player.IsBall, phase);
+                Vector3 slide = drift * Mathf.SmoothStep(0f, 1f, time / .39f);
+                gel.Build(toLocal * Matrix4x4.Translate(slide));
+                yield return null;
             }
+            gel.Mesh.Clear();
         }
 
         void ResetPose()
         {
             if (melting)
-                ApplyDissolve(0f);
-            melting = false;
+            {
+                melting.sharedMesh = originalShape;
+                melting = null;
+                originalShape = null;
+            }
             stretch = stretchVelocity = 0f;
             spinTime = SpinDuration;
             elasticPose.localScale = Vector3.one;

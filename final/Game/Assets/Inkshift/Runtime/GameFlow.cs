@@ -251,8 +251,9 @@ namespace Inkshift
             audioFeedback.Play(SoundCue.Fall);
             if (floor.HasValue && player.TryGetComponent(out JellyVisuals jelly))
             {
+                Vector3 velocity = player.Velocity;
                 player.BeginDissolve(floor.Value);
-                yield return Animate(.62f, jelly.SetMelt);
+                yield return jelly.Melt(floor.Value, velocity);
             }
             yield return Fade(1f, 0.09f);
             Transform spawn = checkpoint ? checkpoint.Spawn : startPoint;

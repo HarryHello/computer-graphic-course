@@ -15,7 +15,7 @@
 | R | 保持当前形态，回到最近的检查点或起点 |
 | Esc | 暂停或继续 |
 
-每关有三个检查点。角色掉到服务地面时会摊开、溶解，再回到最近的检查点。按 R 可以直接重试。复活保留原形态，镜头朝向下一段主路线。暂停菜单中的 **Restart Route** 会重开整关。
+每关有三个检查点。角色掉到服务地面后会溅出胶滴，地上的凝胶逐渐破开、收缩并消失。复活时保留原形态，回到最近的检查点或起点，镜头朝向下一段主路线。按 R 可以直接重试。暂停菜单中的 **Restart Route** 会重开整关。
 
 抵达出口后，角色在卷帘门前停下，等门升起后滚进门内。结算显示用时、重试次数及最快纪录提示。选择 **Next Route** 后画面淡入黑场，再进入下一关。最后一关的主按钮返回标题。旧版通关进度继续用于解锁关卡，四条新路线的最快用时重新记录在本机。
 
@@ -56,6 +56,8 @@
 ## 软胶拼插垫美术
 
 四条路线采用 B1「软胶拼插垫」风格。薄荷色墙板由带倒角的实体拼齿拼合，薄紫色拼缝位于墙板下方。第三关隔墙用连续的薄荷绿圆边包住双面的竖向拼板。踏板、窄梁和坡道使用奶油黄 EVA 软垫和厚圆角紫色底座。壁灯采用斜向下的暖白椭圆灯罩，终点采用可升起的浅紫软卷帘。
+
+角色坠落时，[GelMelt](Game/Assets/Inkshift/Runtime/GelMelt.cs) 在落点附近叠加三维密度场。正值形成胶液和飞溅的液滴，负值在胶液中撑开孔洞。[GelSurface](Game/Assets/Inkshift/Runtime/GelSurface.cs) 用 Surface Nets 逐帧生成等值面网格，角色材质和动态阴影共用这张网格。复活时恢复原模型。
 
 Unity 的 **Inkshift → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
 

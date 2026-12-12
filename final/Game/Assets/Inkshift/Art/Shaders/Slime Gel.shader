@@ -9,7 +9,6 @@ Shader "Inkshift/Slime Gel"
         _PigmentDensity("Pigment density", Range(0, 1)) = 0
         _RoomReflection("Room reflection", Range(0, 1)) = 0
         _ClearShell("Glossy jelly coating", Range(0, 1)) = 0
-        _Dissolve("Dissolve", Range(0, 1)) = 0
     }
 
     SubShader
@@ -45,7 +44,6 @@ Shader "Inkshift/Slime Gel"
             float _PigmentDensity;
             float _RoomReflection;
             float _ClearShell;
-            float _Dissolve;
             CBUFFER_END
 
             struct Attributes
@@ -61,8 +59,7 @@ Shader "Inkshift/Slime Gel"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
-                float3 positionOS : TEXCOORD3;
-                float4 directional : TEXCOORD4;
+                float4 directional : TEXCOORD3;
             };
 
             Varyings Vertex(Attributes input)
@@ -72,7 +69,6 @@ Shader "Inkshift/Slime Gel"
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = input.uv;
-                output.positionOS = input.positionOS;
                 output.directional = 0;
                 if (_PlayroomGouraud > .5)
                 {
@@ -118,9 +114,6 @@ Shader "Inkshift/Slime Gel"
                 float glint = pow(saturate(dot(n, SafeNormalize(float3(-0.44, 0.8, 0.40) + view))), 185.0);
                 color += _ClearShell * (float3(1.0, 0.94, 0.78) * glint * 0.84 + rim * fresnel * 0.14);
                 float opacity = saturate(lerp(0.50, 0.68, _PigmentDensity) + 0.13 * fresnel + 0.235 * _ClearShell);
-                float grain = 0.5 + 0.34 * sin(input.positionOS.x * 18.0 + input.positionOS.y * 7.0) *
-                    sin(input.positionOS.z * 21.0 - input.positionOS.y * 12.0);
-                opacity *= (1.0 - _Dissolve) * smoothstep(-0.1, 0.1, grain + 0.64 - _Dissolve);
                 return half4(max(color, 0.0), opacity);
             }
             ENDHLSL
