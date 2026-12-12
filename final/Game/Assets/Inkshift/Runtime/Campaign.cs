@@ -66,6 +66,5 @@ namespace Inkshift
         public string Scene;
         public string Title;
         public string Focus;
-        [TextArea] public string Brief;
     }
 }

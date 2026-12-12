@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Inkshift
 {
-    public enum ZoneKind { Hint, Checkpoint, Finish, ServiceFloor }
+    // Keep the existing scene values. The retired tutorial trigger used zero.
+    public enum ZoneKind { Checkpoint = 1, Finish = 2, ServiceFloor = 3 }
 
     [RequireComponent(typeof(BoxCollider))]
     public sealed class StageZone : MonoBehaviour
@@ -15,15 +16,11 @@ namespace Inkshift
         [SerializeField] LabExitDoor exitDoor;
         [SerializeField] MeshRenderer indicator;
         [SerializeField] Material activeMaterial;
-        [SerializeField] string title;
-        [SerializeField, TextArea] string message;
 
         public ZoneKind Kind => kind;
         public int Order => checkpointOrder;
         public Transform Spawn => spawn;
         public LabExitDoor ExitDoor => exitDoor;
-        public string Title => title;
-        public string Message => message;
 
         void OnTriggerEnter(Collider other)
         {

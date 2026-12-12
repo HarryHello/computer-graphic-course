@@ -24,7 +24,6 @@ namespace Inkshift
         StageZone checkpoint;
         Mode mode;
         float elapsed;
-        float hintUntil;
         int retries;
         StageZone[] checkpoints;
 
@@ -38,6 +37,7 @@ namespace Inkshift
             {
                 player.Feedback += audioFeedback.Play;
                 PlaceAt(startPoint, startAsBall);
+                view.FrameStartWall();
                 StageZone[] zones = FindObjectsByType<StageZone>(FindObjectsSortMode.None);
                 checkpoints = Array.FindAll(zones, zone => zone.Kind == ZoneKind.Checkpoint);
                 hud.ShowStage(stageIndex, campaign.Count, campaign[stageIndex], checkpoints.Length);
@@ -66,7 +66,6 @@ namespace Inkshift
             {
                 mode = Mode.Running;
                 player.AllowInput(true);
-                Hint("ROUTE BRIEF", campaign[stageIndex].Brief, 7f);
             }
         }
 
@@ -92,11 +91,6 @@ namespace Inkshift
             {
                 BeginRetry();
                 return;
-            }
-            if (hintUntil > 0f && elapsed >= hintUntil)
-            {
-                hud.HideHint();
-                hintUntil = 0f;
             }
             hud.UpdateMeters(player.IsBall, player.JumpsRemaining, view.Heading, elapsed, retries);
         }
@@ -189,9 +183,6 @@ namespace Inkshift
 
             switch (zone.Kind)
             {
-                case ZoneKind.Hint:
-                    Hint(zone.Title, zone.Message, 6f);
-                    break;
                 case ZoneKind.Checkpoint when !checkpoint || zone.Order > checkpoint.Order:
                     checkpoint = zone;
                     zone.Activate();
@@ -201,7 +192,6 @@ namespace Inkshift
                         if (marker.Order <= zone.Order)
                             reached++;
                     hud.SetCheckpoint(reached, checkpoints.Length);
-                    Hint("CHECKPOINT SET", zone.Message, 5.5f);
                     break;
                 case ZoneKind.Finish:
                     mode = Mode.Finishing;
@@ -213,16 +203,9 @@ namespace Inkshift
             }
         }
 
-        void Hint(string title, string message, float seconds)
-        {
-            hintUntil = elapsed + seconds;
-            hud.ShowHint(title, message);
-        }
-
         IEnumerator ClearStage(LabExitDoor door)
         {
             player.AllowInput(false);
-            hud.HideHint();
             if (door)
             {
                 hud.SetStageHudVisible(false);
@@ -269,7 +252,6 @@ namespace Inkshift
             if (floor.HasValue && player.TryGetComponent(out JellyVisuals jelly))
             {
                 player.BeginDissolve(floor.Value);
-                hud.HideHint();
                 yield return Animate(.62f, jelly.SetMelt);
             }
             yield return Fade(1f, 0.09f);
@@ -279,8 +261,6 @@ namespace Inkshift
             yield return Fade(0f, 0.17f);
             mode = Mode.Running;
             player.AllowInput(true);
-            Hint(checkpoint ? "CHECKPOINT RESTORED" : "ROUTE RESTARTED",
-                checkpoint ? "Hold forward to continue." : campaign[stageIndex].Brief, 3.6f);
         }
 
         void PlaceAt(Transform spawn, bool ball)

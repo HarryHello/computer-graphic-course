@@ -21450,7 +21450,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 56d09f817694141298dc4ed427924694, type: 2}
+  - {fileID: 2100000, guid: fa00aecb7ac624ae3b52ae96c0e49c56, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -44744,8 +44744,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 412646059}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Switch to cube to stop, then turn right.
 --- !u!65 &1365419743
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -54150,8 +54148,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 1970097464}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Face forward, switch to ball, and use the ramp.
 --- !u!65 &1640398558
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -58506,8 +58502,6 @@ MonoBehaviour:
   exitDoor: {fileID: 1732238947}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &1800070518
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -60237,8 +60231,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &1843493984
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -66219,8 +66211,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 1365172043}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Switch to the ball and build speed through the dip.
 --- !u!65 &2013349544
 BoxCollider:
   m_ObjectHideFlags: 0

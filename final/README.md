@@ -23,14 +23,14 @@
 
 - 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。代码维护优先级和验证方法见[技术债清单](TECH_DEBT.md)。
 - 六个场景包括标题、四个关卡和 Rendering Lab。**Transfer Wing** 对应 `Cloudline.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
-- 关卡顺序、场景名、标题和简介统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
+- 关卡顺序、场景名、标题和选关页的练习重点统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
 - 关卡布局定义踏板、坡道、检查点和出口。房间生成器负责墙板、壁灯和阴影投射物。各场景的 **Route Markers** 包含检查点和终点。[路线布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs) · [房间生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Room.cs)
 
 ## 重建与检查
 
-修改单关布局后，保存编辑器中的工作，通过 **Inkshift → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或简介时，直接保存关卡资产即可。
+修改单关布局后，保存编辑器中的工作，通过 **Inkshift → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或练习重点时，直接保存关卡资产即可。
 
-**Inkshift → Validate laboratory routes** 检查当前关卡的路线标记下方是否有可站立的碰撞面。**Inkshift → Validate build scenes** 还会检查标题入口、各关的顺序和检查点、出口、壁灯、阴影资源及 Rendering Lab 的关键引用。已打开的场景会按编辑器中的当前状态检查。[场景检查代码](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
+**Inkshift → Validate laboratory routes** 检查当前关卡的路线标记下方是否有可站立的碰撞面。**Inkshift → Validate build scenes** 还会检查标题入口、关卡顺序、起点涂鸦、检查点、出口、壁灯、阴影资源及 Rendering Lab 的关键引用。已打开的场景会按编辑器中的当前状态检查。[场景检查代码](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
 
 要检查已保存的版本，关闭该项目的编辑器，将 `UNITY_EDITOR` 设为 Unity 6000.3.28f1 可执行文件的完整路径，在仓库根目录运行以下命令。检查失败时会返回非零退出码。
 
@@ -58,6 +58,8 @@
 四条路线采用 B1「软胶拼插垫」风格。薄荷色墙板由带倒角的实体拼齿拼合，薄紫色拼缝位于墙板下方。第三关隔墙用连续的薄荷绿圆边包住双面的竖向拼板。踏板、窄梁和坡道使用奶油黄 EVA 软垫和厚圆角紫色底座。壁灯采用斜向下的暖白椭圆灯罩，终点采用可升起的浅紫软卷帘。
 
 Unity 的 **Inkshift → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
+
+起点墙板共用一张由 OpenAI 图像模型生成的[透明涂鸦图集](Game/Assets/Inkshift/Art/Soft%20Playroom/Route%20doodles.png)。[关卡布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs)中的 `GuideFinish` 按图集左上角为原点选取各关的像素范围。替换图集时，若尺寸或排版有变化，需同步调整范围并重建四关。涂鸦与墙板共用泡棉纹理和光照。
 
 MiniMax M4 制作了 EVA 和服务地垫的可平铺贴图。每套包括 1K 颜色、切线空间法线和打包的表面贴图。Unity 材质赋予墙板、踏板和服务地垫颜色。[贴图来源](Game/Assets/Inkshift/Art/Soft%20Playroom/Surfaces/SOURCES.md) · [贴图生成脚本](art/generate_b1_surfaces.py) · [Nunito 字体许可](Game/Assets/Inkshift/UI/Fonts/Nunito-OFL.txt)
 

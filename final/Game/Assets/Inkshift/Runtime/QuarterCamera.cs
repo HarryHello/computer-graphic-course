@@ -13,7 +13,10 @@ namespace Inkshift
         [SerializeField] float turnDuration = 0.34f;
         [SerializeField] BoxCollider framingWall;
 
+        const float PullBackDuration = .52f;
         Camera lens;
+        bool framingStart;
+        float startWeight;
         bool framingExit;
         Vector3 exitStart;
         Quaternion exitRotation;
@@ -24,16 +27,24 @@ namespace Inkshift
         float turnStart;
         float turnTarget;
         float turnElapsed;
+        float activeTurnDuration;
         public int Heading { get; private set; }
         public Quaternion ControlRotation => Quaternion.Euler(0f, 90f * Heading, 0f);
 
-        void Awake() => lens = GetComponent<Camera>();
+        void Awake()
+        {
+            lens = GetComponent<Camera>();
+            activeTurnDuration = turnDuration;
+        }
 
         public void Snap(int heading, Vector3 position)
         {
+            framingStart = false;
+            startWeight = 0f;
             framingExit = false;
             Heading = (heading + 4) % 4;
             yaw = turnStart = turnTarget = Heading * 90f;
+            activeTurnDuration = turnDuration;
             turnElapsed = turnDuration;
             focus = position;
             focusVelocity = Vector3.zero;
@@ -41,8 +52,25 @@ namespace Inkshift
             PositionCamera();
         }
 
+        public void FrameStartWall()
+        {
+            // Show both the illustration and the first crossing without changing the controls.
+            framingStart = true;
+            startWeight = 1f;
+            yaw = turnStart = turnTarget = Heading * 90f - 36f;
+            PositionCamera();
+        }
+
+        public void LeaveStartWall()
+        {
+            if (framingStart)
+                Turn(0);
+        }
+
         public void Turn(int steps)
         {
+            activeTurnDuration = framingStart ? PullBackDuration : turnDuration;
+            framingStart = false;
             Heading = (Heading + steps + 4) % 4;
             turnStart = yaw;
             turnTarget = yaw + Mathf.DeltaAngle(yaw, Heading * 90f);
@@ -75,8 +103,10 @@ namespace Inkshift
             if (dt <= 0f)
                 return;
 
-            turnElapsed = Mathf.Min(turnElapsed + dt, turnDuration);
-            yaw = Mathf.SmoothStep(turnStart, turnTarget, turnElapsed / turnDuration);
+            turnElapsed = Mathf.Min(turnElapsed + dt, activeTurnDuration);
+            yaw = Mathf.SmoothStep(turnStart, turnTarget, turnElapsed / activeTurnDuration);
+            if (!framingStart)
+                startWeight = Mathf.MoveTowards(startWeight, 0f, dt / PullBackDuration);
             Vector3 lead = target.Velocity;
             lead.y = 0f;
             float speed = lead.magnitude;
@@ -98,6 +128,13 @@ namespace Inkshift
             Quaternion orbit = Quaternion.Euler(0f, yaw, 0f);
             Vector3 look = focus + orbit * new Vector3(0f, 0.1f, lookAhead);
             Vector3 position = focus + orbit * new Vector3(0f, height, -distance);
+            if (startWeight > 0f)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, startWeight);
+                float pullBack = Mathf.Clamp(1.65f / lens.aspect, 1f, 1.4f);
+                position = Vector3.Lerp(position, focus + orbit * new Vector3(0f, 3.3f, -5.7f * pullBack), blend);
+                look = Vector3.Lerp(look, focus + orbit * new Vector3(0f, .5f, 1.15f), blend);
+            }
             if (framingWall)
             {
                 Bounds clearance = framingWall.bounds;

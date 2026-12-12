@@ -199,6 +199,8 @@ namespace Inkshift
             int turn = Axis(keys.eKey.wasPressedThisFrame, keys.qKey.wasPressedThisFrame);
             if (turn != 0)
                 view.Turn(turn);
+            else if (move != Vector2.zero || keys.spaceKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)
+                view.LeaveStartWall();
         }
 
         static int Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);

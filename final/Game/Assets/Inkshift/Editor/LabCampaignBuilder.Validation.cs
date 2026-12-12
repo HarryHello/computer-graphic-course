@@ -132,6 +132,12 @@ public static partial class LabCampaignBuilder
 
         CheckReferences(binding, "player", "view", "startPoint");
         ValidateRouteGuide(scene);
+        string guideName = "Guide " + campaign[stage].Id;
+        var panels = Components<MeshRenderer>(scene)
+            .Where(r => r.sharedMaterial && r.sharedMaterial.name == guideName).ToArray();
+        if (panels.Length != 1 || !panels[0].enabled || !panels[0].gameObject.activeInHierarchy ||
+            !panels[0].sharedMaterial.IsKeywordEnabled("_WALL_ART") || !panels[0].sharedMaterial.GetTexture("_WallArt"))
+            throw new InvalidOperationException($"{scene.name}: expected one visible start panel with {guideName} artwork.");
         var zones = Components<StageZone>(scene).ToArray();
         var orders = zones.Where(zone => zone.Kind == ZoneKind.Checkpoint).Select(zone => zone.Order).OrderBy(order => order);
         if (!orders.SequenceEqual(new[] { 1, 2, 3 }) || zones.Count(zone => zone.Kind == ZoneKind.Finish) != 1)

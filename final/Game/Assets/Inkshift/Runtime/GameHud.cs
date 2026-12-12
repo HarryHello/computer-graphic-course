@@ -212,16 +212,6 @@ namespace Inkshift
                 Pulse(badge);
         }
 
-        public void ShowHint(string title, string message)
-        {
-            Get<Label>("hintTitle").text = title;
-            Get<Label>("hintBody").text = message;
-            Visible("hint", true);
-            Reveal(Get<VisualElement>("hint"));
-        }
-
-        public void HideHint() => Visible("hint", false);
-
         public void ShowPause(string stageName, PlayroomLighting lighting)
         {
             ShowDialog("ROUTE PAUSED", "Paused", stageName, "RESUME", flow.Resume, "RESTART ROUTE");

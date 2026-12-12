@@ -197,8 +197,7 @@
 }
 
 .title-panel,
-.card,
-.hint {
+.card {
     transition-property: opacity, translate;
     transition-duration: 180ms;
     transition-timing-function: ease-out;
@@ -282,8 +281,7 @@
 
 .hud-left,
 .hud-right,
-.status,
-.hint {
+.status {
     position: absolute;
 }
 
@@ -460,7 +458,6 @@
     transition-duration: 70ms;
 }
 
-.hint,
 .load-error {
     padding: 9px 12px;
     color: var(--violet-dark);
@@ -470,18 +467,6 @@
     border-color: var(--violet);
 }
 
-.hint {
-    left: 24px;
-    bottom: 20px;
-    width: 49%;
-    max-width: 390px;
-}
-
-.hint .eyebrow {
-    margin-bottom: 3px;
-}
-
-.hint-body,
 .result-text {
     margin: 0;
     color: var(--ink);

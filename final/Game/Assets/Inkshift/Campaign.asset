@@ -18,23 +18,15 @@ MonoBehaviour:
     Scene: FirstMarks
     Title: First Marks
     Focus: CUBE STEPS   /   DOUBLE JUMP
-    Brief: Flip one cube length at a time. Jump between stones, and use Q / E to
-      turn at the junctions.
   - Id: slipstream
     Scene: Slipstream
     Title: Slipstream
     Focus: BALL SPEED   /   RAMP FLIGHT
-    Brief: Switch to ball and build speed through the dip. Switch back to cube to
-      brake at the next station.
   - Id: quarter-turn
     Scene: QuarterTurn
     Title: Quarter Turn
     Focus: FOUR HEADINGS   /   TURNING
-    Brief: Follow the arrows through all four headings. Q and E turn the camera;
-      W follows its new direction.
   - Id: cloudline
     Scene: Cloudline
     Title: Transfer Wing
     Focus: FULL ROUTE   /   RISING PLATFORMS
-    Brief: Cross the beams, take the ball ramp, then brake and climb. Choose the
-      shape that suits each section.

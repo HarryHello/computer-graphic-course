@@ -119,7 +119,7 @@ public static partial class LabCampaignBuilder
             basin.GetComponent<BoxCollider>().size = V(halfWidth * 2, .3f, length);
             var properties = new SerializedObject(zone);
             properties.FindProperty("flow").objectReferenceValue = flow;
-            properties.FindProperty("kind").enumValueIndex = (int)ZoneKind.ServiceFloor;
+            properties.FindProperty("kind").intValue = (int)ZoneKind.ServiceFloor;
             properties.ApplyModifiedPropertiesWithoutUndo();
         }
 

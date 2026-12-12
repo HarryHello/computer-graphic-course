@@ -4,6 +4,8 @@ Shader "Inkshift/Playroom Phong"
     {
         [MainTexture] _BaseMap ("Albedo", 2D) = "white" {}
         [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
+        [Toggle(_WALL_ART)] _UseWallArt ("Painted panel", Float) = 0
+        _WallArt ("Doodles", 2D) = "black" {}
         [Normal] _BumpMap ("Normal map", 2D) = "bump" {}
         _BumpScale ("Normal strength", Range(0, 1)) = 0
         _MetallicGlossMap ("Surface mask", 2D) = "white" {}
@@ -22,6 +24,7 @@ Shader "Inkshift/Playroom Phong"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
+            float4 _WallArt_ST;
             float4 _BaseColor;
             float4 _EmissionColor;
             float _BumpScale;
@@ -41,6 +44,7 @@ Shader "Inkshift/Playroom Phong"
             #pragma target 4.5
             #pragma vertex Vertex
             #pragma fragment Fragment
+            #pragma shader_feature_local _WALL_ART
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
@@ -55,6 +59,10 @@ Shader "Inkshift/Playroom Phong"
             SAMPLER(sampler_BumpMap);
             TEXTURE2D(_MetallicGlossMap);
             SAMPLER(sampler_MetallicGlossMap);
+            #if defined(_WALL_ART)
+                TEXTURE2D(_WallArt);
+                SAMPLER(sampler_WallArt);
+            #endif
 
             struct Attributes
             {
@@ -72,6 +80,9 @@ Shader "Inkshift/Playroom Phong"
                 float4 tangentWS : TEXCOORD2;
                 float2 uv : TEXCOORD3;
                 float4 directional : TEXCOORD4;
+                #if defined(_WALL_ART)
+                    float3 print : TEXCOORD5;
+                #endif
             };
 
             Varyings Vertex(Attributes input)
@@ -83,6 +94,10 @@ Shader "Inkshift/Playroom Phong"
                 output.tangentWS = float4(TransformObjectToWorldDir(input.tangentOS.xyz),
                     input.tangentOS.w * GetOddNegativeScale());
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                #if defined(_WALL_ART)
+                    // The foam UVs tile. Project one illustration on the local +Z face only.
+                    output.print = float3(TRANSFORM_TEX(input.positionOS.xy, _WallArt), input.normalOS.z);
+                #endif
                 output.directional = 0;
                 if (_PlayroomGouraud > 0.5)
                 {
@@ -115,7 +130,12 @@ Shader "Inkshift/Playroom Phong"
 
                 float4 mask = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.uv);
                 float occlusion = lerp(1.0, mask.g, _OcclusionStrength);
-                float3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+                float3 tint = _BaseColor.rgb;
+                #if defined(_WALL_ART)
+                    float4 ink = SAMPLE_TEXTURE2D(_WallArt, sampler_WallArt, input.print.xy);
+                    tint = lerp(tint, ink.rgb, ink.a * saturate(input.print.z));
+                #endif
+                float3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * tint;
                 float3 ambient = lerp(float3(.23, .21, .31), float3(.38, .38, .44),
                     saturate(geometricNormal.y * .5 + .5));
                 float3 color = albedo * (ambient * occlusion + min(diffuse, 2.7)) +

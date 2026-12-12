@@ -284,7 +284,7 @@ public static partial class LabCampaignBuilder
             Quaternion.identity, SoftPlayroomArt.Box(width - .72f, .13f, .032f, .064f, .01f), materials["Amber"]);
     }
 
-    static void Checkpoint(float x, float y, float z, int heading, int order, string message)
+    static void Checkpoint(float x, float y, float z, int heading, int order)
     {
         checkpointCount++;
         var ring = SoftPlayroomArt.Visual("Checkpoint ring", markers, V(x, y + .014f, z),
@@ -306,12 +306,11 @@ public static partial class LabCampaignBuilder
         var stage = zone.gameObject.AddComponent<StageZone>();
         var s = new SerializedObject(stage);
         s.FindProperty("flow").objectReferenceValue = flow;
-        s.FindProperty("kind").enumValueIndex = (int)ZoneKind.Checkpoint;
+        s.FindProperty("kind").intValue = (int)ZoneKind.Checkpoint;
         s.FindProperty("checkpointOrder").intValue = order;
         s.FindProperty("spawn").objectReferenceValue = spawn;
         s.FindProperty("indicator").objectReferenceValue = ring.GetComponent<MeshRenderer>();
         s.FindProperty("activeMaterial").objectReferenceValue = materials["Checkpoint"];
-        s.FindProperty("message").stringValue = message;
         s.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -360,7 +359,7 @@ public static partial class LabCampaignBuilder
         var stage = trigger.gameObject.AddComponent<StageZone>();
         var s = new SerializedObject(stage);
         s.FindProperty("flow").objectReferenceValue = flow;
-        s.FindProperty("kind").enumValueIndex = (int)ZoneKind.Finish;
+        s.FindProperty("kind").intValue = (int)ZoneKind.Finish;
         s.FindProperty("exitDoor").objectReferenceValue = door;
         s.ApplyModifiedPropertiesWithoutUndo();
         Way(threshold.x, threshold.y, threshold.z - 2.15f, 0, arrivesBall, 0, "finish trigger");
@@ -464,12 +463,12 @@ public static partial class LabCampaignBuilder
         return collider;
     }
 
-    static BoxCollider Barrier(string name, float x, float top, float z, float width, float height, float length)
+    static void StartWall(Layout layout, string name, float x, float width = 6f)
     {
-        var wall = Wall(name, course, V(x, top + height * .5f, z), Vector3.right,
-            length, height, materials["Frame"], thickness: width);
-        PanelWall(wall, materials["Room panel 0"]);
-        return wall.GetComponent<BoxCollider>();
+        const float height = 2.5f;
+        var wall = Wall(name, course, V(x, height * .5f, 0), Vector3.right,
+            width, height, materials["Frame"], thickness: .25f);
+        PanelWall(wall, GuideFinish(layout, materials["Room panel 0"], width, height));
     }
 
     static GameObject Block(string name, Transform parent, Vector3 at, Vector3 scale, Material material, bool collider)

@@ -120,6 +120,31 @@ static class SoftPlayroomArt
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
+    internal static Material PaintedPanel(string id, Material foam, Rect pixels, float width, float height)
+    {
+        var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Route doodles.png");
+        if (!atlas)
+            throw new InvalidOperationException("Missing route doodles atlas.");
+
+        // The source uses top-left pixel coordinates. Viewed from +Z, panel +X points left.
+        // Use the source resolution even if the active build target downsamples the texture.
+        var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(atlas));
+        importer.GetSourceTextureWidthAndHeight(out int sourceWidth, out int sourceHeight);
+        Vector2 texel = new(1f / sourceWidth, 1f / sourceHeight);
+        Vector2 centre = Vector2.Scale(pixels.center, texel);
+        Vector2 size = Vector2.Scale(pixels.size, texel);
+        var material = MaterialAsset("Guide " + id, foam.shader);
+        material.CopyPropertiesFromMaterial(foam);
+        material.SetTexture("_WallArt", atlas);
+        material.SetTextureScale("_WallArt", new Vector2(-size.x / width, size.y / height));
+        material.SetTextureOffset("_WallArt", new Vector2(centre.x, 1f - centre.y));
+        material.SetFloat("_UseWallArt", 1f);
+        material.EnableKeyword("_WALL_ART");
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssetIfDirty(material);
+        return material;
+    }
+
     static Material Foam(string name, string color, string set = "foam")
     {
         var material = MaterialAsset(name, Shader.Find("Inkshift/Playroom Phong"));

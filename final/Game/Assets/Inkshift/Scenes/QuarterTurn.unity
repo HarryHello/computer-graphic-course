@@ -13197,8 +13197,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 689597829}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Face north for the outer return.
 --- !u!65 &326804541
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -22835,8 +22833,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 945943135}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Turn north and cross the stepping stones.
 --- !u!65 &588388653
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -28212,8 +28208,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 43759297}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Turn south and follow the inside of the divider.
 --- !u!65 &765424835
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -28718,8 +28712,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &785023639
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -35996,7 +35988,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 56d09f817694141298dc4ed427924694, type: 2}
+  - {fileID: 2100000, guid: d15a461a7f22a41dea20b9fe41e77458, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -50022,8 +50014,6 @@ MonoBehaviour:
   exitDoor: {fileID: 1213674527}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &1381218740
 BoxCollider:
   m_ObjectHideFlags: 0

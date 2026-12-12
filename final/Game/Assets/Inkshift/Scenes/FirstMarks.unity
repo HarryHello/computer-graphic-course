@@ -2936,8 +2936,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 664339146}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Turn right for the narrow bridge.
 --- !u!65 &107961847
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -10011,8 +10009,6 @@ MonoBehaviour:
   exitDoor: {fileID: 1052883244}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &298536123
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -27453,8 +27449,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &967583307
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -38205,8 +38199,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 86220583}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Line up the two jumps ahead.
 --- !u!65 &1307575997
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -42223,7 +42215,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 56d09f817694141298dc4ed427924694, type: 2}
+  - {fileID: 2100000, guid: c4170c280d1464f328d11d93454ab366, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -49974,8 +49966,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 1428540051}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: The exit is past two more jumps.
 --- !u!65 &1713256341
 BoxCollider:
   m_ObjectHideFlags: 0

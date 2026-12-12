@@ -46,10 +46,6 @@
                 </ui:VisualElement>
                 <ui:Label name="retryCount" class="caption" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="hint" class="hint off" picking-mode="Ignore">
-                <ui:Label name="hintTitle" class="eyebrow" picking-mode="Ignore" />
-                <ui:Label name="hintBody" class="hint-body" picking-mode="Ignore" />
-            </ui:VisualElement>
             <ui:VisualElement class="status" picking-mode="Ignore">
                 <ui:VisualElement class="meter-row" picking-mode="Ignore">
                     <ui:Label name="form" class="form" picking-mode="Ignore" />

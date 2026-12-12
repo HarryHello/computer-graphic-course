@@ -569,8 +569,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 21567278}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Turn right, then prepare to build ball speed.
 --- !u!65 &15578996
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3319,8 +3317,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &97524713
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -15829,8 +15825,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 1452418781}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: Switch to cube to stop, then turn west.
 --- !u!65 &445870279
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -39602,8 +39596,6 @@ MonoBehaviour:
   exitDoor: {fileID: 0}
   indicator: {fileID: 1718645523}
   activeMaterial: {fileID: 2100000, guid: 93ffd78d111d041ca82a883376add189, type: 2}
-  title: 
-  message: The final platforms rise; use the second jump if needed.
 --- !u!65 &1173503013
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -54036,8 +54028,6 @@ MonoBehaviour:
   exitDoor: {fileID: 721298764}
   indicator: {fileID: 0}
   activeMaterial: {fileID: 0}
-  title: 
-  message: 
 --- !u!65 &1570913828
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -65605,7 +65595,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 56d09f817694141298dc4ed427924694, type: 2}
+  - {fileID: 2100000, guid: f618a7435d8284079904a558bd9c15a9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
