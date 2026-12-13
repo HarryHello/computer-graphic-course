@@ -39,7 +39,11 @@ namespace Inkshift
             ResetPose();
         }
 
-        void OnDestroy() => Destroy(gel.Mesh);
+        void OnDestroy()
+        {
+            if (gel != null)
+                Destroy(gel.Mesh);
+        }
 
         void React(SoundCue cue)
         {

@@ -124,7 +124,7 @@ namespace Inkshift
             if (roomDirty || !roomMap.Texture.IsCreated())
             {
                 roomMap.Begin(commands);
-                roomMap.Draw(commands, depthMaterial, depthPass, staticCasters, onlyVisible: true);
+                roomMap.Draw(commands, depthMaterial, depthPass, staticCasters);
                 Shader.SetGlobalTexture("_PlayroomRoomDepth", roomMap.Texture);
                 roomDirty = false;
             }

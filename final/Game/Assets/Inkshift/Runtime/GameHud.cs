@@ -137,7 +137,7 @@ namespace Inkshift
                 route.Add(focus);
                 row.Add(route);
 
-                string status = best > 0f ? FormatTime(best) : campaign.IsCleared(i) ? "CLEARED" : unlocked ? "READY" : "LOCKED";
+                string status = best > 0f ? FormatTime(best) : unlocked ? "READY" : "LOCKED";
                 var state = new Label(status) { pickingMode = PickingMode.Ignore };
                 state.AddToClassList("stage-state");
                 row.Add(state);

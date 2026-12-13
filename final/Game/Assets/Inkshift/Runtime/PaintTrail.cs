@@ -89,6 +89,14 @@ namespace Inkshift
 
         internal bool HasFootprints(BoxCollider floor) => surfaces.ContainsKey(new FaceKey(floor, 0));
 
+        internal bool HasPaint(BoxCollider surface)
+        {
+            for (int face = 0; face <= 4; face++)
+                if (surfaces.ContainsKey(new FaceKey(surface, face)))
+                    return true;
+            return false;
+        }
+
         void Awake()
         {
             solver = new Material(flowShader);

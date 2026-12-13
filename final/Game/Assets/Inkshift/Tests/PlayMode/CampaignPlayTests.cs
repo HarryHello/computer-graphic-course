@@ -337,7 +337,7 @@ namespace Inkshift.Tests
             Progress();
         }
 
-        IEnumerator WatchExit()
+        IEnumerator WatchExit(bool lastRoute)
         {
             yield return Until(() => flow.CurrentMode == GameFlow.Mode.Finishing, 1f, "Approach did not trigger the shutter sequence");
             var rear = GameObject.Find("Far wall").transform;
@@ -375,10 +375,13 @@ namespace Inkshift.Tests
             var insideSupport = door.transform.Find("Vestibule floor").GetComponent<BoxCollider>();
             Check(motor.Grounded && motor.GroundSurface == insideSupport, "Exit movement lost its floor contact");
             Check(paint.HasFootprints(insideSupport), "No slime was deposited beyond the doorway");
-            Check(!paint.HasFootprints(shutter.GetComponent<BoxCollider>()), "Paint was left on the moving shutter");
+            Check(!paint.HasPaint(shutter.GetComponent<BoxCollider>()), "Paint was left on the moving shutter");
             Debug.Log($"PASS {SceneName()} | slime reached vestibule in {(form ? "ball" : "cube")} form");
             Check(view.Heading == heading && motor.IsBall == form && flow.Retries == retryBaseline, "Gameplay inputs acted during the exit");
             Check(dialog.style.display.value == DisplayStyle.Flex, "Results did not render");
+            var primary = dialog.Q<Button>(className: "primary");
+            string expectedAction = lastRoute ? "BACK TO TITLE" : "NEXT ROUTE";
+            Check(primary != null && primary.text == expectedAction, "Results did not show " + expectedAction);
             float finishTime = flow.Elapsed;
             float holdUntil = Time.unscaledTime + .2f;
             while (Time.unscaledTime < holdUntil)
@@ -391,7 +394,7 @@ namespace Inkshift.Tests
             Debug.Log($"PASS {SceneName()} | physical shutter lifted, player rolled through, results displayed over a stable run");
         }
 
-        IEnumerator RunRoute()
+        IEnumerator RunRoute(bool lastRoute)
         {
             Attach();
             yield return Until(() => flow.CurrentMode == GameFlow.Mode.Running && motor.Grounded, 4f, "Route did not start grounded");
@@ -428,7 +431,7 @@ namespace Inkshift.Tests
                 iAnchor++;
             }
             Keys();
-            yield return WatchExit();
+            yield return WatchExit(lastRoute);
             Check(flow.Checkpoint && flow.Checkpoint.Order == 3, "Missed the last checkpoint");
             Check(flow.Retries == retryBaseline, "Route had unintended retries");
             if (SceneName() == "Slipstream") Check(launches - startLaunches >= 2, "Both momentum launches were not observed");
@@ -445,7 +448,7 @@ namespace Inkshift.Tests
             for (int i = 0; i < scenes.Length; i++)
             {
                 Check(SceneName() == scenes[i], "Unexpected campaign scene");
-                yield return RunRoute();
+                yield return RunRoute(i == scenes.Length - 1);
                 var prior = flow;
                 var hud = flow.GetComponent<GameHud>();
                 flow.Continue();

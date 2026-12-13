@@ -130,6 +130,11 @@ static class SoftPlayroomArt
         // The source uses top-left pixel coordinates. Viewed from +Z, panel +X points left.
         // Use the source resolution even if the active build target downsamples the texture.
         var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(atlas));
+        if (importer.mipmapEnabled)
+        {
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+        }
         importer.GetSourceTextureWidthAndHeight(out int sourceWidth, out int sourceHeight);
         Vector2 texel = new(1f / sourceWidth, 1f / sourceHeight);
         Vector2 centre = Vector2.Scale(pixels.center, texel);
