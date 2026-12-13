@@ -22,6 +22,7 @@
 ## 项目结构
 
 - 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。代码维护优先级和验证方法见[技术债清单](TECH_DEBT.md)。
+- 面向课程报告、PPT 与答辩的完整项目文档见[项目文档总览](docs/README.md)与[课程要求逐项技术对照](docs/COURSE_REQUIREMENTS.md)。
 - 六个场景包括标题、四个关卡和 Rendering Lab。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
 - [Runtime](Game/Assets/Inkshift/Runtime/) 编译为随游戏发布的 `Inkshift.Runtime`。[Editor](Game/Assets/Inkshift/Editor/) 负责生成资产、重建场景和构建前校验。测试程序集和标有 `EditorOnly` 的路线锚点只用于开发。
 - 关卡顺序、场景名、标题和选关页的练习重点统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
