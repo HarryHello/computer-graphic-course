@@ -22,7 +22,8 @@
 ## 项目结构
 
 - 移动规则、关卡节奏和视觉约定见[游戏设计](DESIGN.md)。代码维护优先级和验证方法见[技术债清单](TECH_DEBT.md)。
-- 六个场景包括标题、四个关卡和 Rendering Lab。**Transfer Wing** 对应 `TransferWing.unity`。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
+- 六个场景包括标题、四个关卡和 Rendering Lab。可以直接打开任一关卡进入 Play 模式调试。[场景目录](Game/Assets/Inkshift/Scenes/)
+- [Runtime](Game/Assets/Inkshift/Runtime/) 编译为随游戏发布的 `Inkshift.Runtime`。[Editor](Game/Assets/Inkshift/Editor/) 负责生成资产、重建场景和构建前校验。测试程序集和标有 `EditorOnly` 的路线锚点只用于开发。
 - 关卡顺序、场景名、标题和选关页的练习重点统一在关卡资产里编辑。`Id` 关联布局与本机通关纪录，调整顺序时请移动完整条目。玩家预制件保存共享的控制参数。[Campaign.asset](Game/Assets/Inkshift/Campaign.asset) · [Player.prefab](Game/Assets/Inkshift/Player.prefab)
 - 关卡布局定义踏板、坡道、检查点和出口。房间生成器负责墙板、壁灯和阴影投射物。各场景的 **Route Markers** 包含检查点和终点。[路线布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs) · [房间生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Room.cs)
 
@@ -30,7 +31,9 @@
 
 修改单关布局后，保存编辑器中的工作，通过 **Inkshift → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或练习重点时，直接保存关卡资产即可。
 
-**Inkshift → Validate laboratory routes** 检查当前关卡的路线标记下方是否有可站立的碰撞面。**Inkshift → Validate build scenes** 还会检查标题入口、关卡顺序、起点涂鸦、检查点、出口、壁灯、阴影资源及 Rendering Lab 的关键引用。已打开的场景会按编辑器中的当前状态检查。[场景检查代码](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
+**Inkshift → Validate laboratory routes** 检查当前关卡的起点、复活点、终点和门内外落脚点。它还会沿路线检查连续支撑、冲坡方向和飞跃距离，并根据角色的移动参数检查跳跃落点。[路线检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Traversal.cs)
+
+**Inkshift → Validate build scenes** 检查六个场景、共享预制件、音效、涂鸦、灯光、阴影和 Rendering Lab 的模型引用。已打开的场景按编辑器中的当前状态检查。构建游戏前也会自动执行这项检查，全量重建通过检查后会把失去引用的尺寸网格移到废纸篓。[场景检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
 
 要检查已保存的版本，关闭该项目的编辑器，将 `UNITY_EDITOR` 设为 Unity 6000.3.28f1 可执行文件的完整路径，在仓库根目录运行以下命令。检查失败时会返回非零退出码。
 
@@ -38,6 +41,18 @@
 "$UNITY_EDITOR" -batchmode -nographics -projectPath "$PWD/final/Game" \
   -executeMethod LabCampaignBuilder.ValidateBuildScenes -quit -logFile -
 ```
+
+在 Unity 的 **Test Runner** 运行两组测试，或在仓库根目录依次执行以下命令。
+
+```sh
+mkdir -p final/build
+"$UNITY_EDITOR" -batchmode -projectPath "$PWD/final/Game" -runTests \
+  -testPlatform EditMode -testResults "$PWD/final/build/edit.xml" -logFile -
+"$UNITY_EDITOR" -batchmode -projectPath "$PWD/final/Game" -runTests \
+  -testPlatform PlayMode -testResults "$PWD/final/build/play.xml" -logFile -
+```
+
+[Edit Mode](Game/Assets/Inkshift/Tests/EditMode/) 会在独立场景中模拟悬空复活点、缺失音效、失效坡道等错误，检查校验能否拦截。[Play Mode](Game/Assets/Inkshift/Tests/PlayMode/) 需要图形设备。测试使用虚拟键盘跑完四关，检查过门、结算、返回标题、落地反馈、溶解复活和阴影图恢复。试玩结束后恢复测试前的成绩和输入设置。
 
 构建时使用 Unity 的 **File → Build Profiles**，目标为 macOS 和 Windows。标题场景放在启用列表的第一位。
 
@@ -61,11 +76,9 @@
 
 Unity 的 **Inkshift → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
 
-起点墙板共用一张由 OpenAI 图像模型生成的[透明涂鸦图集](Game/Assets/Inkshift/Art/Soft%20Playroom/Route%20doodles.png)。[关卡布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs)中的 `GuideFinish` 按图集左上角为原点选取各关的像素范围。替换图集时，若尺寸或排版有变化，需同步调整范围并重建四关。涂鸦与墙板共用泡棉纹理和光照。
+起点墙板共用一张由 OpenAI 图像模型生成的[透明涂鸦图集](Game/Assets/Inkshift/Art/Soft%20Playroom/Route%20doodles.png)。[关卡布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs)中的 `GuideFinish` 以图集左上角为原点选取各关的像素范围。带涂鸦的墙始终使用一块面板。图集关闭 Mipmap，着色器将采样限制在选区边缘的像素中心，防止相邻图案串色。替换图集时，若尺寸或排版有变化，需同步调整范围并重建四关。
 
 MiniMax M4 制作了 EVA 和服务地垫的可平铺贴图。每套包括 1K 颜色、切线空间法线和打包的表面贴图。Unity 材质赋予墙板、踏板和服务地垫颜色。[贴图来源](Game/Assets/Inkshift/Art/Soft%20Playroom/Surfaces/SOURCES.md) · [贴图生成脚本](art/generate_b1_surfaces.py) · [Nunito 字体许可](Game/Assets/Inkshift/UI/Fonts/Nunito-OFL.txt)
-
-早期金属实验室的可编辑模型保存在 [InkshiftLabKit.blend](art/InkshiftLabKit.blend) 和 [InkshiftFirstMarksBay.blend](art/InkshiftFirstMarksBay.blend)。早期踏板和坡道采用 ambientCG 的 Metal 050 C 磨损铝材，使用 CC0 1.0 授权。[原始材质](https://ambientcg.com/view?id=Metal050C) · [素材授权](https://docs.ambientcg.com/license/)
 
 ## 题目要求
 
