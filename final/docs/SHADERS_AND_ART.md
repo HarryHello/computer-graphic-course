@@ -26,7 +26,7 @@
 
 ## 2. 编辑器自动化管线（`Inkshift.Editor`）
 
-全部位于 [final/Game/Assets/Inkshift/Editor/](../Game/Assets/Inkshift/Editor/)，通过 Unity 顶部菜单 **Inkshift/** 提供一键重建与验证能力：
+全部位于 [final/Game/Assets/Inkshift/Editor/](../Game/Assets/Inkshift/Editor/)，通过 Unity 顶部菜单 **Roll & Stain/** 提供一键重建与验证能力：
 
 ### 2.1 关卡与场景生成器（`LabCampaignBuilder` 分部类）
 | 文件 | 菜单入口 / 职责 |
@@ -42,7 +42,7 @@
   - 统一生成并维护 `Soft Playroom/Materials/` 下所有泡棉、胶体、湿漆与起点涂鸦材质（含自动纠正贴图导入参数及强制关闭图集 Mipmap）。
   - 依据尺寸毫米键值缓存与复写 `Soft Playroom/Meshes/` 下的程序化网格资产，并在 `PruneMeshes()` 中通过 `AssetDatabase.GetDependencies` 清理失去引用的旧网格文件，防止调参产生垃圾资产。
 - **[RenderingLabBuilder.cs](../Game/Assets/Inkshift/Editor/RenderingLabBuilder.cs)**：
-  - 菜单 `Inkshift/Rebuild rendering lab` 一键重建 `RenderingLab.unity`，生成展示台、10×18 UV 球、倒角立方体，实例化外部模型 `PlatformTrestle.fbx` 并用 `FitModel()` 归一化，最后调用 `TriangleMesh()` 为所有标本烘焙 `UV2` 重心坐标线框网格。
+  - 菜单 `Roll & Stain/Rebuild rendering lab` 一键重建 `RenderingLab.unity`，生成展示台、10×18 UV 球、倒角立方体，实例化外部模型 `PlatformTrestle.fbx` 并用 `FitModel()` 归一化，最后调用 `TriangleMesh()` 为所有标本烘焙 `UV2` 重心坐标线框网格。
 - **[InkshiftBuildCheck.cs](../Game/Assets/Inkshift/Editor/InkshiftBuildCheck.cs)**：
   - 实现 `IPreprocessBuildWithReport`，在执行 Unity Build 打包（macOS / Windows）前自动拦截并运行 `ValidateBuildScenes()`。
 

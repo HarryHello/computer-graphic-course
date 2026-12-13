@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 public static partial class LabCampaignBuilder
 {
-    [MenuItem("Inkshift/Validate laboratory routes")]
+    [MenuItem("Roll & Stain/Validate laboratory routes")]
     public static void ValidateCurrentRoute()
     {
         Scene scene = SceneManager.GetActiveScene();
@@ -35,7 +35,7 @@ public static partial class LabCampaignBuilder
         Debug.Log($"{scene.name}: validated {routeGuide.childCount} route anchors.");
     }
 
-    [MenuItem("Inkshift/Validate build scenes")]
+    [MenuItem("Roll & Stain/Validate build scenes")]
     public static void ValidateBuildScenes()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)

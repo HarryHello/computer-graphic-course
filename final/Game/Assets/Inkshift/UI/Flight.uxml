@@ -3,7 +3,7 @@
     <ui:VisualElement class="interface" picking-mode="Ignore">
         <ui:VisualElement name="titleScreen" class="screen title-screen off">
             <ui:VisualElement class="title-panel">
-                <ui:Label text="INKSHIFT" class="hero" />
+                <ui:VisualElement name="wordmark" class="wordmark" tooltip="Roll &amp; Stain" picking-mode="Ignore" />
                 <ui:Label text="Roll, jump and change shape across four routes." class="tagline" />
                 <ui:VisualElement class="title-actions">
                     <ui:Button name="playButton" text="START RUN" class="action primary" />
@@ -22,7 +22,10 @@
         </ui:VisualElement>
         <ui:VisualElement name="stageScreen" class="screen centered off">
             <ui:VisualElement class="card route-card">
-                <ui:Label name="stageProgress" class="eyebrow" />
+                <ui:VisualElement class="card-heading" picking-mode="Ignore">
+                    <ui:Label name="stageProgress" class="eyebrow" />
+                    <ui:VisualElement class="brand-tag" picking-mode="Ignore" />
+                </ui:VisualElement>
                 <ui:Label text="Select a route" class="section-title" />
                 <ui:ScrollView name="stageList" class="stage-list" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" />
                 <ui:Button name="backButton" text="BACK TO TITLE" class="action back-button" />
@@ -60,7 +63,10 @@
         </ui:VisualElement>
         <ui:VisualElement name="dialog" class="screen centered off">
             <ui:VisualElement class="card dialog-card">
-                <ui:Label name="dialogEyebrow" class="eyebrow" />
+                <ui:VisualElement class="card-heading" picking-mode="Ignore">
+                    <ui:Label name="dialogEyebrow" class="eyebrow" />
+                    <ui:VisualElement class="brand-tag" picking-mode="Ignore" />
+                </ui:VisualElement>
                 <ui:Label name="dialogTitle" class="section-title" />
                 <ui:Label name="dialogText" class="result-text" />
                 <ui:VisualElement name="dialogActions" class="dialog-actions" />

@@ -18,7 +18,7 @@ public static class RenderingLabBuilder
     const string ScenePath = Root + "Scenes/" + RenderingLab.SceneName + ".unity";
     const string Trestle = Art + "PlatformTrestle.fbx";
 
-    [MenuItem("Inkshift/Rebuild rendering lab")]
+    [MenuItem("Roll & Stain/Rebuild rendering lab")]
     public static void Rebuild()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)

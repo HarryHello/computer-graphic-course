@@ -1,4 +1,4 @@
-# Inkshift
+# Roll & Stain
 
 小组选择 **第 7 题：游戏建模和动画**，用 Unity 制作单人 3D 平台跳跃游戏。玩家在四间封闭实验室中切换立方体和球体，跨越平台和坡道，在地面和可触及的墙面留下颜料。
 
@@ -30,11 +30,11 @@
 
 ## 重建与检查
 
-修改单关布局后，保存编辑器中的工作，通过 **Inkshift → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或练习重点时，直接保存关卡资产即可。
+修改单关布局后，保存编辑器中的工作，通过 **Roll & Stain → Rebuild route** 选择对应关卡。调整关卡顺序后，运行 **Rebuild laboratory campaign (all scenes)** 更新各场景的关卡序号。重建会重新生成并保存所选场景中的平台、房间和路标。只改标题或练习重点时，直接保存关卡资产即可。
 
-**Inkshift → Validate laboratory routes** 检查当前关卡的起点、复活点、终点和门内外落脚点。它还会沿路线检查连续支撑、冲坡方向和飞跃距离，并根据角色的移动参数检查跳跃落点。[路线检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Traversal.cs)
+**Roll & Stain → Validate laboratory routes** 检查当前关卡的起点、复活点、终点和门内外落脚点。它还会沿路线检查连续支撑、冲坡方向和飞跃距离，并根据角色的移动参数检查跳跃落点。[路线检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Traversal.cs)
 
-**Inkshift → Validate build scenes** 检查六个场景、共享预制件、音效、涂鸦、灯光、阴影和 Rendering Lab 的模型引用。已打开的场景按编辑器中的当前状态检查。构建游戏前也会自动执行这项检查，全量重建通过检查后会把失去引用的尺寸网格移到废纸篓。[场景检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
+**Roll & Stain → Validate build scenes** 检查六个场景、共享预制件、音效、涂鸦、灯光、阴影和 Rendering Lab 的模型引用。已打开的场景按编辑器中的当前状态检查。构建游戏前也会自动执行这项检查，全量重建通过检查后会把失去引用的尺寸网格移到废纸篓。[场景检查](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)
 
 要检查已保存的版本，关闭该项目的编辑器，将 `UNITY_EDITOR` 设为 Unity 6000.3.28f1 可执行文件的完整路径，在仓库根目录运行以下命令。检查失败时会返回非零退出码。
 
@@ -67,15 +67,17 @@ mkdir -p final/build
 
 选择 **Trestle** 查看 Blender 导入的 FBX 平台支架。**Triangle mesh** 显示渲染模型的三角边，面板列出原始网格的顶点和三角形数量。**UV checker** 显示模型的 UV 分布，常态下展台和模型使用 B1 的 EVA 颜色贴图。[Blender 模块](art/InkshiftLabKit.blend) · [导入模型](Game/Assets/Inkshift/Art/Rendering%20Lab/PlatformTrestle.fbx)
 
-演示场景与正式路线共用 Phong 漫反射、反射向量高光和阴影图绘制。编辑器内可用 **Inkshift → Rebuild rendering lab** 重建展示场景。[演示着色器](Game/Assets/Inkshift/Art/Shaders/Course%20Surface.shader) · [阴影图绘制](Game/Assets/Inkshift/Runtime/CourseShadowMap.cs)
+演示场景与正式路线共用 Phong 漫反射、反射向量高光和阴影图绘制。编辑器内可用 **Roll & Stain → Rebuild rendering lab** 重建展示场景。[演示着色器](Game/Assets/Inkshift/Art/Shaders/Course%20Surface.shader) · [阴影图绘制](Game/Assets/Inkshift/Runtime/CourseShadowMap.cs)
 
 ## 软胶拼插垫美术
+
+主菜单使用完整手绘风字标，选关、暂停和结算面板使用 `R&S` 缩写。应用图标取自角色翻滚和留下颜料的动作。这组三张透明 PNG 由 OpenAI 图像模型生成。[字标与图标原图](Game/Assets/Inkshift/UI/Brand/)
 
 四条路线采用 B1「软胶拼插垫」风格。薄荷色墙板由带倒角的实体拼齿拼合，薄紫色拼缝位于墙板下方。第三关隔墙用连续的薄荷绿圆边包住双面的竖向拼板。踏板、窄梁和坡道使用奶油黄 EVA 软垫和厚圆角紫色底座。壁灯采用斜向下的暖白椭圆灯罩，终点采用可升起的浅紫软卷帘。
 
 角色坠落时，[GelMelt](Game/Assets/Inkshift/Runtime/GelMelt.cs) 在落点附近叠加三维密度场。正值形成胶液和飞溅的液滴，负值在胶液中撑开孔洞。[GelSurface](Game/Assets/Inkshift/Runtime/GelSurface.cs) 用 Surface Nets 逐帧生成等值面网格，角色材质和动态阴影共用这张网格。复活时恢复原模型。
 
-Unity 的 **Inkshift → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
+Unity 的 **Roll & Stain → Rebuild laboratory campaign (all scenes)** 从路线几何生成模型、关卡和标题场景。拼齿轮廓、倒角、踏板尺寸和灯罩由编辑器脚本生成，生成的网格和材质位于 [Soft Playroom](Game/Assets/Inkshift/Art/Soft%20Playroom/)。修改模型后使用正常关卡入口试玩，并检查窄梁、斜坡、转向时的隔墙两面和出口动画。[场景生成器](Game/Assets/Inkshift/Editor/LabCampaignBuilder.cs) · [建模与材质生成器](Game/Assets/Inkshift/Editor/SoftPlayroomArt.cs)
 
 起点墙板共用一张由 OpenAI 图像模型生成的[透明涂鸦图集](Game/Assets/Inkshift/Art/Soft%20Playroom/Route%20doodles.png)。[关卡布局](Game/Assets/Inkshift/Editor/LabCampaignBuilder.Routes.cs)中的 `GuideFinish` 以图集左上角为原点选取各关的像素范围。带涂鸦的墙始终使用一块面板。图集关闭 Mipmap，着色器将采样限制在选区边缘的像素中心，防止相邻图案串色。替换图集时，若尺寸或排版有变化，需同步调整范围并重建四关。
 

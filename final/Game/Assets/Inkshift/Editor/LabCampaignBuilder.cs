@@ -27,7 +27,7 @@ public static partial class LabCampaignBuilder
     static int platformCount, checkpointCount;
     static readonly List<Vector3> route = new();
 
-    [MenuItem("Inkshift/Rebuild laboratory campaign (all scenes)")]
+    [MenuItem("Roll & Stain/Rebuild laboratory campaign (all scenes)")]
     public static void RebuildCampaign()
     {
         Rebuild(true, Layouts.Keys.ToArray());
@@ -35,19 +35,19 @@ public static partial class LabCampaignBuilder
         SoftPlayroomArt.PruneMeshes();
     }
 
-    [MenuItem("Inkshift/Rebuild route/First Marks")]
+    [MenuItem("Roll & Stain/Rebuild route/First Marks")]
     public static void RebuildFirstMarks() => Rebuild(false, Layout.FirstMarks);
 
-    [MenuItem("Inkshift/Rebuild route/Slipstream")]
+    [MenuItem("Roll & Stain/Rebuild route/Slipstream")]
     public static void RebuildSlipstream() => Rebuild(false, Layout.Slipstream);
 
-    [MenuItem("Inkshift/Rebuild route/Quarter Turn")]
+    [MenuItem("Roll & Stain/Rebuild route/Quarter Turn")]
     public static void RebuildQuarterTurn() => Rebuild(false, Layout.QuarterTurn);
 
-    [MenuItem("Inkshift/Rebuild route/Transfer Wing")]
+    [MenuItem("Roll & Stain/Rebuild route/Transfer Wing")]
     public static void RebuildTransferWing() => Rebuild(false, Layout.TransferWing);
 
-    [MenuItem("Inkshift/Rebuild laboratory title")]
+    [MenuItem("Roll & Stain/Rebuild laboratory title")]
     public static void RebuildTitle() => Rebuild(true);
 
     static Campaign LoadCampaign(out Dictionary<string, int> stageIndices)

@@ -4,7 +4,7 @@
         <ui:VisualElement name="orbitArea" class="orbit-area" />
         <ui:VisualElement name="labPanel" class="lab-panel">
             <ui:ScrollView class="lab-controls" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto">
-                <ui:Button name="return" text="‹  Back to Inkshift" class="back-link" />
+                <ui:Button name="return" text="‹  Back to Roll &amp; Stain" class="back-link" />
                 <ui:Label text="Rendering lab" class="lab-title" />
 
                 <ui:Label text="Model" class="group-label" />
