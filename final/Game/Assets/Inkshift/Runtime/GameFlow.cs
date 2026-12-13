@@ -9,7 +9,7 @@ namespace Inkshift
     [RequireComponent(typeof(GameHud), typeof(FeedbackAudio))]
     public sealed class GameFlow : MonoBehaviour
     {
-        enum Mode { Arriving, Title, StageSelect, Running, Paused, Respawning, Finishing, Cleared, Loading }
+        internal enum Mode { Arriving, Title, StageSelect, Running, Paused, Respawning, Finishing, Cleared, Loading }
 
         [SerializeField] Campaign campaign;
         [SerializeField] int stageIndex = -1;
@@ -26,6 +26,12 @@ namespace Inkshift
         float elapsed;
         int retries;
         StageZone[] checkpoints;
+
+        internal Mode CurrentMode => mode;
+        internal Campaign Campaign => campaign;
+        internal StageZone Checkpoint => checkpoint;
+        internal float Elapsed => elapsed;
+        internal int Retries => retries;
 
         void Start()
         {

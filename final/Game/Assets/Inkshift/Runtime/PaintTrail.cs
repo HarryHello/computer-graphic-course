@@ -87,6 +87,8 @@ namespace Inkshift
             public int Texels;
         }
 
+        internal bool HasFootprints(BoxCollider floor) => surfaces.ContainsKey(new FaceKey(floor, 0));
+
         void Awake()
         {
             solver = new Material(flowShader);

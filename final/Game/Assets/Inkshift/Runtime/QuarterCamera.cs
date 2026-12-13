@@ -167,7 +167,8 @@ namespace Inkshift
             float along = Mathf.Abs(Vector3.Dot(crossing, Vector3.Cross(frame.up, normal)));
             float above = Mathf.Abs(Vector3.Dot(crossing, frame.up));
             float outside = Mathf.Max(along - width, above - Mathf.Abs(half.y));
-            float weight = Mathf.SmoothStep(1f, 0f, outside / .6f);
+            float weight = Mathf.SmoothStep(1f, 0f, outside / .6f) *
+                Mathf.SmoothStep(0f, 1f, (start - thickness) / .3f);
             return position + normal * ((Mathf.Min(start, clearance) - end) * weight);
         }
     }

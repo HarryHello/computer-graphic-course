@@ -127,7 +127,7 @@ public static partial class LabCampaignBuilder
         float flight = twice ? FlightTime(jump, 0f) + FlightTime(jump * ShapeMotor.AirJumpScale, rise)
                              : FlightTime(jump, rise);
         float limit = Mathf.Min(twice ? 5.7f : 4f, flight * ShapeMotor.CubeAirSpeed);
-        if (first == second || direction == Vector3.zero || gap > limit || rise > 1.3f)
+        if (first == second || direction == Vector3.zero || gap <= 0f || gap > limit || rise > 1.3f)
             throw new InvalidOperationException($"{end.gameObject.scene.name}/{end.name}: invalid jump " +
                 $"of {gap:F2} m (limit {limit:F2} m), rise {rise:F2} m.");
 
@@ -135,8 +135,12 @@ public static partial class LabCampaignBuilder
         {
             if (createMarkers)
                 Group(name, end, Vector3.zero).position = expected;
-            else if (!end.Find(name) || Vector3.Distance(end.Find(name).position, expected) > FloorTolerance)
-                throw new InvalidOperationException($"{end.gameObject.scene.name}/{end.name}: missing or stale {name}.");
+            else
+            {
+                Transform marker = end.Find(name);
+                if (!marker || Vector3.Distance(marker.position, expected) > FloorTolerance)
+                    throw new InvalidOperationException($"{end.gameObject.scene.name}/{end.name}: missing or stale {name}.");
+            }
             RequireFloor(end.gameObject.scene, expected - Vector3.up * GuideHeight, name);
         }
         Marker("TAKEOFF (approach edge before jumping)", takeoff);

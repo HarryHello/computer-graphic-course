@@ -16,7 +16,7 @@ public static class RenderingLabBuilder
     const string Root = "Assets/Inkshift/";
     const string Art = Root + "Art/Rendering Lab/";
     const string ScenePath = Root + "Scenes/" + RenderingLab.SceneName + ".unity";
-    const string Trestle = Root + "Art/Rendering Lab/PlatformTrestle.fbx";
+    const string Trestle = Art + "PlatformTrestle.fbx";
 
     [MenuItem("Inkshift/Rebuild rendering lab")]
     public static void Rebuild()
@@ -33,8 +33,6 @@ public static class RenderingLabBuilder
         var layout = Load<VisualTreeAsset>(Root + "UI/RenderingLab.uxml");
         var campaign = Load<Campaign>(Root + "Campaign.asset");
         GameObject trestle = Load<GameObject>(Trestle);
-        if (!AssetDatabase.IsValidFolder(Art.TrimEnd('/')))
-            AssetDatabase.CreateFolder(Root + "Art", "Rendering Lab");
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var camera = new GameObject("Rendering lab camera", typeof(Camera)).GetComponent<Camera>();

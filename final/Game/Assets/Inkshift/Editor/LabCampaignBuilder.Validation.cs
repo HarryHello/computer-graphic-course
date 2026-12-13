@@ -10,7 +10,18 @@ using UnityEngine.SceneManagement;
 public static partial class LabCampaignBuilder
 {
     [MenuItem("Inkshift/Validate laboratory routes")]
-    public static void ValidateCurrentRoute() => ValidateRouteGuide(SceneManager.GetActiveScene());
+    public static void ValidateCurrentRoute()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        Campaign campaign = LoadCampaign(out _);
+        for (int i = 0; i < campaign.Count; i++)
+        {
+            if (scene.name != campaign[i].Scene) continue;
+            ValidatePlayroom(scene, campaign, i);
+            return;
+        }
+        throw new InvalidOperationException($"{scene.name} is not a campaign route.");
+    }
 
     static void ValidateRouteGuide(Scene scene)
     {
@@ -142,8 +153,11 @@ public static partial class LabCampaignBuilder
         if (!audio.TryGetComponent(out AudioSource source) || !source.enabled ||
             cues.arraySize != Enum.GetValues(typeof(SoundCue)).Length)
             throw new InvalidOperationException($"{Location(binding)}: expected an AudioSource and one clip per SoundCue.");
-        var shutter = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Inkshift/Art/Audio/Shutter.wav");
-        Expect(binding, $"cues.Array.data[{(int)SoundCue.Shutter}]", shutter);
+        foreach (SoundCue cue in Enum.GetValues(typeof(SoundCue)))
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Inkshift/Art/Audio/{cue}.wav");
+            Expect(binding, $"cues.Array.data[{(int)cue}]", clip);
+        }
     }
 
     static void ValidatePlayer(ShapeMotor player)
@@ -160,9 +174,10 @@ public static partial class LabCampaignBuilder
         {
             var shape = (Transform)Field(motor, field).objectReferenceValue;
             var renderer = shape.GetComponentInChildren<MeshRenderer>(true);
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Inkshift/Art/Soft Playroom/Materials/{finish}.mat");
             if (!shape.IsChildOf(player.transform) || !renderer || !renderer.enabled ||
                 !renderer.TryGetComponent(out MeshFilter mesh) || !mesh.sharedMesh ||
-                !renderer.sharedMaterial || renderer.sharedMaterial.name != finish)
+                !material || renderer.sharedMaterial != material)
                 throw new InvalidOperationException($"{Location(motor)}: expected {field} mesh with {finish}.");
         }
         Gel("cube", "Tangerine jelly");
@@ -203,21 +218,30 @@ public static partial class LabCampaignBuilder
             throw new InvalidOperationException($"{scene.name}: missing gameplay camera.");
         string id = campaign[stage].Id;
         if (id == Layouts[Layout.FirstMarks].Id)
-            CheckReferences(view, "framingWall");
+            RequireWall(view, "framingWall");
         if (id == Layouts[Layout.QuarterTurn].Id)
         {
-            CheckReferences(walls, "divider");
+            RequireWall(walls, "divider");
             Expect(walls, "viewTarget", player.transform);
         }
         var paint = new SerializedObject(RequiredComponent<PaintTrail>(scene));
         Expect(paint, "player", player);
-        CheckReferences(paint, "inkMaterial", "flowShader");
+        Expect(paint, "inkMaterial", AssetDatabase.LoadAssetAtPath<Material>(
+            "Assets/Inkshift/Art/Soft Playroom/Materials/Playroom wet pigments.mat"));
+        Expect(paint, "flowShader", AssetDatabase.LoadAssetAtPath<Shader>("Assets/Inkshift/Art/Shaders/Paint Flow.shader"));
         CheckReferences(binding, "startPoint");
         ValidateRouteGuide(scene);
         Transform start = (Transform)Field(binding, "startPoint").objectReferenceValue;
         RequireFloor(scene, start.position, "Start");
         ValidateArtwork(scene, "Guide " + id);
         ValidateZones(scene, flow);
+    }
+
+    static void RequireWall(SerializedObject owner, string name)
+    {
+        if (Field(owner, name).objectReferenceValue is not BoxCollider wall ||
+            !wall.enabled || wall.isTrigger || !wall.gameObject.activeInHierarchy)
+            throw new InvalidOperationException($"{Location(owner)}: invalid {name}.");
     }
 
     static void ValidateArtwork(Scene scene, string name)
