@@ -6,7 +6,7 @@
 > 1. **Simple lighting (Phong)**
 > 2. **Shadow**
 >
-> 本项目已在所有关卡、标题场景与 Rendering Lab 中**彻底禁用 Unity 默认平行光与 URP 原生阴影**（见 [LabCampaignBuilder.Room.cs](../Game/Assets/RollAndStain/Editor/LabCampaignBuilder.Room.cs#L134-L137) 与 [RenderingLabBuilder.cs](../Game/Assets/RollAndStain/Editor/RenderingLabBuilder.cs#L47)）：
+> 本项目已在所有关卡、标题场景与 Rendering Lab 中**彻底禁用 Unity 默认平行光与 URP 原生阴影**（见 [LabCampaignBuilder.Room.cs](../Game/Assets/RollAndStain/Editor/LabCampaignBuilder.Room.cs#L140-L143) 与 [RenderingLabBuilder.cs](../Game/Assets/RollAndStain/Editor/RenderingLabBuilder.cs#L47)）：
 > - `RenderSettings.sun = null`、`RenderSettings.skybox = null`
 > - `camera.GetUniversalAdditionalCameraData().renderShadows = false`
 > - 场景中所有 `Light` 组件在构建期均执行 `bulb.enabled = false`（只将其 Transform、颜色、强度、射程、张角作为参数读取，不让 URP 管线渲染它们）

@@ -24,7 +24,7 @@
 
 ## 2. 技术栈与程序集划分
 
-项目位于 [final/Game/](../Game/)，总计约 7,558 行自写代码与着色器（含 C# 运行时、编辑器工具、HLSL 着色器及自动化测试）：
+项目位于 [final/Game/](../Game/)，总计约 7,789 行自写代码与着色器（含 C# 运行时、编辑器工具、HLSL 着色器及自动化测试）：
 
 - **引擎与管线**：Unity `6000.3.28f1`、Universal Render Pipeline (`com.unity.render-pipelines.universal` `17.3.0`)
 - **输入与界面**：Input System (`1.20.1`)、UI Toolkit (`Flight.uxml` / `Flight.uss` + `RenderingLab.uxml` / `RenderingLab.uss`)

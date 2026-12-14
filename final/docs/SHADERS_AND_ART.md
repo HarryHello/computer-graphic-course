@@ -45,6 +45,8 @@
   - 菜单 `Roll & Stain/Rebuild rendering lab` 一键重建 `RenderingLab.unity`，生成展示台、10×18 UV 球、倒角立方体，实例化外部模型 `PlatformTrestle.fbx` 并用 `FitModel()` 归一化，最后调用 `TriangleMesh()` 为所有标本烘焙 `UV2` 重心坐标线框网格。
 - **[RollAndStainBuildCheck.cs](../Game/Assets/RollAndStain/Editor/RollAndStainBuildCheck.cs)**：
   - 实现 `IPreprocessBuildWithReport`，在执行 Unity Build 打包（macOS / Windows）前自动拦截并运行 `ValidateBuildScenes()`。
+- **[MacPlayerDisplayName.cs](../Game/Assets/RollAndStain/Editor/MacPlayerDisplayName.cs)**：
+  - 在 `#if UNITY_STANDALONE_OSX` 下通过 `[PostProcessBuild]` 回调修改 macOS `.app` 包内 `Contents/Info.plist` 的 `CFBundleName` 与 `CFBundleDisplayName` 为 `PlayerSettings.productName`（`Roll & Stain`），并调用 `MacOSCodeSigning.CodeSignAppBundle` 重新签名。
 
 ---
 
@@ -54,6 +56,7 @@
 | :--- | :--- | :--- |
 | `foam_*` / `floor_*`（6 张 1K 贴图） | MiniMax M4 编写的确定性 Python 脚本 [generate_b1_surfaces.py](../art/generate_b1_surfaces.py)（纯 `numpy + Pillow`，固定种子 `20261210`），无外部图片与 AI 生图 | 墙板、踏板与服务地垫的 Albedo、切线法线及 AO/光滑度贴图（详见 [SOURCES.md](../Game/Assets/RollAndStain/Art/Soft%20Playroom/Surfaces/SOURCES.md)） |
 | [Route doodles.png](../Game/Assets/RollAndStain/Art/Soft%20Playroom/Route%20doodles.png) | OpenAI 图像模型生成的 1774×887 透明图集 | 4 关起点操作教学涂鸦（WASD+Space / Tab / Q+E / 二段跳） |
+| [UI/Brand/](../Game/Assets/RollAndStain/UI/Brand/)（`AppIcon.png`、`Wordmark.png`、`Tag.png`） | OpenAI 图像模型生成的 3 张透明 PNG | 桌面应用图标、标题页手绘风字标，以及选关/暂停/结算面板 `R&S` 徽标 |
 | [PlatformTrestle.fbx](../Game/Assets/RollAndStain/Art/Rendering%20Lab/PlatformTrestle.fbx) | 小组在 Blender 中建模的 [RollAndStainLabKit.blend](../art/RollAndStainLabKit.blend) 导出 | 课程要求的“Model import & Mesh viewing”外部建模导入展示 |
 | `Nunito-Display.ttf` / `Nunito-Medium.ttf` | SIL Open Font License 1.1（[Nunito-OFL.txt](../Game/Assets/RollAndStain/UI/Fonts/Nunito-OFL.txt)） | UI Toolkit 界面圆体字 |
 | `Art/Audio/*.wav`（9 个音效） | 项目内置音效资源 | 翻滚、跳跃、二段跳、着地、变形、坠落、检查点、通关与卷帘门反馈 |
