@@ -17,7 +17,13 @@ public static partial class LabCampaignBuilder
         bool training = playable && style == Layout.FirstMarks;
         float mid = (near + far) * .5f, length = far - near;
         float floor = playable ? ServiceFloor : -1.04f;
-        float ceiling = style == Layout.QuarterTurn ? 12.2f : 10.1f;
+        float ceiling = style switch
+        {
+            Layout.QuarterTurn => 12.2f,
+            // Keep the chase camera inside the room at the peak of the boosted ramp flight.
+            Layout.TransferWing => 17.55f,
+            _ => 10.1f
+        };
         float height = ceiling - floor, middleY = (ceiling + floor) * .5f;
         float left = centreX - halfWidth, right = centreX + halfWidth;
         Material panel = materials["Room panel " + (int)style];

@@ -1,6 +1,6 @@
 # 验证测试体系、报告素材与答辩指南
 
-本文件总结项目的自动化验证工具链（均已在 `b11039583` 版本实测全部通过），并提供直接可用的课程报告结构、截图清单与答辩高发问答参考。
+本文介绍项目的自动化验证方法，并提供课程报告结构、截图清单与答辩问答参考。
 
 ---
 
@@ -16,15 +16,15 @@
 - **物理与几何连通性检查**（[LabCampaignBuilder.Traversal.cs](../Game/Assets/RollAndStain/Editor/LabCampaignBuilder.Traversal.cs)）：
   - `RequireFloor`：发射射线检测所有起点、路标、起跳/落点、复活点与门内外位置下方的碰撞高度偏差不超过 `0.045m`（并屏蔽上方遮挡与 `StageZone` 触发盒）；
   - `CheckGroundPath`：沿 `J0` 地面路线每 `0.1m` 采样一次，允许的最大板缝不超过 `ShapeMotor.ProbeRadius`（`0.38m`），相邻落差不超过 `0.14m`；
-  - `CheckJump` & `CheckLaunch`：直接读取角色真实的 `jumpSpeed`、`AirJumpScale`、`CubeAirSpeed`、`RiseGravity`、`FallGravity` 与 `LaunchRamp.BallSpeed`，通过抛物线运动学公式校验每段一段跳/二段跳和冲坡飞跃是否物理可达。
+  - `CheckJump` & `CheckLaunch`：按角色形态、速度、重力及落点高度估算可达距离。第四关的飞坡要求直飞够不到，在最高点补跳后可以落稳。`BALL J1` 表示自然离坡后补跳一次，`BALL J2` 表示球形助跑起跳后再补跳。
 
 ### 1.2 EditMode 与 PlayMode 自动化测试（已实测通过）
 
 | 测试套件 | 测试文件 | 用例数 & 实测结果 | 验证内容 |
 | :--- | :--- | :--- | :--- |
 | **构建场景验证** | `LabCampaignBuilder.ValidateBuildScenes` | 6 场景 4 路线全部通过 | 命令行无图形校验全量场景与预制件 |
-| **EditMode Tests** | [SceneValidationTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SceneValidationTests.cs)<br>[SurfaceTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SurfaceTests.cs) | **28 / 28 通过**（0 失败） | 反向变异注入测试（故意破坏字段/悬空起点/禁用坡道/截断窄梁/篡改跳跃速度等验证校验器必报错）+ 墙体退避几何与侧面涂漆过滤单元测试 |
-| **PlayMode Tests** | [CampaignPlayTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/CampaignPlayTests.cs)<br>[PlayroomTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/PlayroomTests.cs) | **9 / 9 通过**（0 失败，耗时 19.3s） | **虚拟键盘端到端跑通全部 4 关**（核对检查点、双坡飞跃、卷帘物理升起过门、结算按钮与返回标题）；以及阴影丢帧恢复、隐藏隔墙静态阴影保留、卷帘门不沾侧漆/起跑墙正常沾漆、暂停/Gouraud 切换/R 重试、RenderingLab 交互、标题 4 关列表、高速落地与双形态溶解复活 |
+| **EditMode Tests** | [SceneValidationTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SceneValidationTests.cs)<br>[SurfaceTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SurfaceTests.cs) | **30 / 30 通过**（0 失败） | 反向变异注入测试（故意破坏字段/悬空起点/禁用坡道/截断窄梁/篡改跳跃速度等验证校验器必报错）+ 墙体退避几何与侧面涂漆过滤单元测试 |
+| **PlayMode Tests** | [CampaignPlayTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/CampaignPlayTests.cs)<br>[PlayroomTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/PlayroomTests.cs) | **10 / 10 通过**（0 失败） | 虚拟键盘连续跑通 4 关，核对检查点、冲坡、过门、结算和返回标题。另测第四关不补跳时的落空、阴影恢复、隔墙投影、颜料、暂停、着色切换、重试、Rendering Lab 交互、选关、落地和双形态溶解复活 |
 
 #### 复现验证命令（在仓库根目录运行）
 > 执行前请关闭占用当前项目的 Unity 编辑器，并将 `UNITY_EDITOR` 设为 `/Applications/Unity/Hub/Editor/6000.3.28f1/Unity.app/Contents/MacOS/Unity`（或本地对应路径）。
@@ -55,7 +55,7 @@ mkdir -p final/build
    - 《蔚蓝》式跳跃容错机制（土狼时间、输入缓冲、可变跳高）与形态切换速度规则；
    - 基于 GPU Ping-Pong `RenderTexture` 的多表面混合湿漆流体（扩散、斜面重力流、边缘垂滴）；
    - 基于 3D 密度场与 Surface Nets 实时等值面的凝胶溅落溶解特效。
-5. **工程质量与测试验证**：介绍 `ValidateBuildScenes` 物理/运动学静态检验以及 28 个 EditMode + 9 个 PlayMode 自动化测试用例。
+5. **工程质量与测试验证**：介绍 `ValidateBuildScenes` 物理/运动学静态检验以及 30 个 EditMode + 10 个 PlayMode 自动化测试用例。
 
 ---
 

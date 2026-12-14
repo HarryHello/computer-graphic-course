@@ -11,7 +11,7 @@ public static partial class LabCampaignBuilder
         [Layout.FirstMarks] = ("first-marks", 6.5f, 13f, new Vector3(3, 0, 65.5f)),
         [Layout.Slipstream] = ("slipstream", 2f, 18f, new Vector3(13, 0, 94.3f)),
         [Layout.QuarterTurn] = ("quarter-turn", -1.5f, 23.5f, new Vector3(1.5f, 0, 68.05f)),
-        [Layout.TransferWing] = ("transfer-wing", 1f, 19.5f, new Vector3(-11.5f, 2.1f, 89.5f)),
+        [Layout.TransferWing] = ("transfer-wing", 1f, 19.5f, new Vector3(-10, 1.95f, 89.5f)),
     };
 
     static Material GuideFinish(Layout layout, Material foam, float width, float height)
@@ -136,16 +136,24 @@ public static partial class LabCampaignBuilder
         Deck("Runway turn", 14, 0, 25.5f, 6, 7); Arrow(14, 0, 27.3f, 0, false); Way(14, 0, 27, 0, true, 0, "turn north, switch to ball");
         Deck("Transfer runway", 14, 0, 34, 5, 10); Way(14, 0, 36, 0, true, 0, "accelerate");
         Ramp("Transfer launch", V(14, 0, 39), V(14, 4.6f, 47), 5, launch: true);
-        Deck("Transfer landing", 14, 0, 61, 6, 6); Way(14, 0, 61, 0, true, 0, "land from ramp");
-        Deck("Switchback rest", 14, 0, 66.5f, 6, 5, 3); Checkpoint(14, 0, 66.5f, 3, 2);
-        LandingWall("Transfer launch backstop", 14, 69, 6);
-        Arrow(12.5f, 0, 66.5f, 3, false); Way(13, 0, 66.5f, 3, false, 0, "brake and turn west");
-        foreach (float x in new[] { 9f, 4f, -1f, -6f }) { Deck("Switchback stone", x, 0, 66.5f, 3.4f, 3.4f, 3); Way(x, 0, 66.5f, 3, false, 1, "jump west"); }
-        Deck("Climb rest", -11.5f, 0, 66.5f, 7, 7); Checkpoint(-11.5f, 0, 66.5f, 0, 3);
-        Arrow(-11.5f, 0, 68, 0, false); Way(-11.5f, 0, 67.5f, 0, false, 0, "turn north");
-        Deck("Climb A", -11.5f, .7f, 72, 3.4f, 3); Way(-11.5f, .7f, 72, 0, false, 1, "jump up");
-        Deck("Climb B", -11.5f, 1.4f, 76.2f, 3.4f, 3); Way(-11.5f, 1.4f, 76.2f, 0, false, 1, "jump up");
-        Deck("Climb C", -11.5f, 2.1f, 80.4f, 3.4f, 3); Way(-11.5f, 2.1f, 80.4f, 0, false, 1, "jump up");
-        Deck("Exit corridor", -11.5f, 2.1f, 87.2f, 5.2f, 9.6f); Way(-11.5f, 2.1f, 86, 0, false, 1, "enter corridor");
+
+        // Roll off the lip, then use the air jump near the apex to clear the 20.5 m gap.
+        const float turnZ = 76f;
+        Deck("Transfer landing", 14, 0, turnZ - 5.5f, 6, 6);
+        Way(14, 0, turnZ - 5.5f, 0, true, 1, "air jump from ramp");
+        Deck("Switchback rest", 14, 0, turnZ, 6, 5, 3); Checkpoint(14, 0, turnZ, 3, 2);
+        LandingWall("Transfer launch backstop", 14, turnZ + 2.5f, 6);
+        Way(14, 0, turnZ, 3, false, 0, "brake and turn west");
+
+        var takeoff = Tread("Switchback stone", V(9.3f, 0, turnZ), Quaternion.Euler(0, -90, 0), 3.4f, 3.4f);
+        TakeoffStripes(takeoff, 3.4f, 3.4f);
+        Way(9.3f, 0, turnZ, 3, true, 0, "accelerate west from checkpoint");
+        Vector3 exit = Layouts[Layout.TransferWing].Exit;
+        Deck("Climb rest", exit.x, 0, turnZ, 7, 7); Checkpoint(exit.x, 0, turnZ, 0, 3);
+        Way(exit.x, 0, turnZ, 3, true, 2, "running double jump across the gap");
+        Way(exit.x, 0, turnZ + 1, 0, false, 0, "brake and turn north");
+
+        Deck("Exit corridor", exit.x, exit.y, exit.z - 2.5f, 5.2f, 10);
+        Way(exit.x, exit.y, exit.z - 5, 0, false, 2, "double jump up to the exit");
     }
 }

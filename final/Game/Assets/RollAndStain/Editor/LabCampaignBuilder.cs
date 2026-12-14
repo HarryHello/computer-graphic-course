@@ -251,7 +251,12 @@ public static partial class LabCampaignBuilder
         var ramp = Tread(name, (from + to) * .5f, rotation, width, length);
         if (!launch) return;
         ramp.gameObject.AddComponent<LaunchRamp>();
-        var inlays = SoftPlayroomArt.Units(ramp, "Takeoff inlays");
+        TakeoffStripes(ramp, width, length);
+    }
+
+    static void TakeoffStripes(Transform tread, float width, float length)
+    {
+        var inlays = SoftPlayroomArt.Units(tread, "Takeoff inlays");
         for (int i = 0; i < 3; i++)
             SoftPlayroomArt.Cushion("Apricot takeoff stripe", inlays,
                 V(0, TreadOffset + .006f, length * .5f - (.46f + i * .40f)),

@@ -25,6 +25,8 @@ namespace RollAndStain.Tests
         [SetUp]
         public void StartInput()
         {
+            jumpCount = airJumpCount = launches = segments = 0;
+            lastCommand = "";
             var settings = InputSystem.settings;
             editorInput = settings.editorInputBehaviorInPlayMode;
             background = settings.backgroundBehavior;
@@ -283,6 +285,31 @@ namespace RollAndStain.Tests
             Progress();
         }
 
+        IEnumerator RunningDoubleJump(Transform runway, Transform landing)
+        {
+            var direction = runway.forward;
+            var takeoff = landing.GetChild(0).position;
+            var destination = DeckAt(landing.position);
+            int before = jumpCount, airBefore = airJumpCount;
+            yield return Morph(true);
+            Drive(direction);
+            yield return Until(() => Vector3.Dot(takeoff - body.position, direction) <= .2f, 2f, "Missed takeoff");
+            Check(motor.Grounded && motor.GroundSurface == DeckAt(runway.position), "Missed the takeoff mat");
+            Progress();
+            target = landing;
+            Drive(direction, true);
+            yield return Until(() => jumpCount > before && motor.Velocity.y < 3f, 1f, "Failed to jump off the mat");
+            Drive(direction);
+            yield return Until(() => motor.Velocity.y < -2f, 1f, "Did not pass the apex");
+            Drive(direction, true);
+            yield return Until(() => motor.Grounded, 1.5f, "Failed to land the running double jump");
+            Check(airJumpCount == airBefore + 1 && motor.GroundSurface == destination, "Missed the long jump");
+            Drive(direction);
+            yield return Until(() => Vector3.Dot(landing.position - body.position, direction) < .3f, 1f, "Missed checkpoint");
+            yield return Morph(false);
+            Progress();
+        }
+
         IEnumerator BallRun(Transform[] anchors, int begin, int end)
         {
             bool aimedAtFinish = end == anchors.Length - 1 && Ball(anchors[end]);
@@ -291,6 +318,11 @@ namespace RollAndStain.Tests
             var passed = new HashSet<Collider>();
             Collider ramp = null;
             bool airborneAfterRamp = false;
+            int airBefore = airJumpCount;
+            bool boost = false;
+            for (int i = begin + 1; i <= end; i++)
+                if (Ball(anchors[i]) && anchors[i].name.Contains(" | J1 | "))
+                    boost = true;
             float finishZ = finish.position.z - .16f;
             float deadline = Time.unscaledTime + 12f;
             Drive(Vector3.forward);
@@ -305,7 +337,9 @@ namespace RollAndStain.Tests
                     if (airborneAfterRamp && ramp != deck)
                     {
                         launches++;
-                        Debug.Log($"PASS {SceneName()} | {ramp.name} to {deck.name} without Space | speed={Flat(motor.Velocity).magnitude:F1} m/s");
+                        Check(airJumpCount - airBefore == (boost ? 1 : 0), "Wrong jump count after ramp");
+                        Debug.Log($"PASS {SceneName()} | {ramp.name} to {deck.name} | air jump={boost} | speed={Flat(motor.Velocity).magnitude:F1} m/s");
+                        Drive(Vector3.forward);
                         airborneAfterRamp = false;
                         ramp = null;
                     }
@@ -317,6 +351,8 @@ namespace RollAndStain.Tests
                 else if (ramp)
                 {
                     airborneAfterRamp = true;
+                    if (boost && motor.Velocity.y <= .5f)
+                        Drive(Vector3.forward, true);
                 }
                 yield return null;
             }
@@ -411,6 +447,14 @@ namespace RollAndStain.Tests
                 target = anchors[iAnchor];
                 var deck = DeckAt(target.position);
                 yield return Face(Heading(target));
+                if (Ball(target) && iAnchor + 1 < anchors.Length && Ball(anchors[iAnchor + 1]) &&
+                    anchors[iAnchor + 1].name.Contains(" | J2 | "))
+                {
+                    // Build up speed from the checkpoint, not from the edge of the small mat.
+                    yield return RunningDoubleJump(target, anchors[iAnchor + 1]);
+                    iAnchor += 2;
+                    continue;
+                }
                 if (!motor.IsBall && target.childCount >= 2 && target.GetChild(0).name.StartsWith("TAKEOFF"))
                     yield return Jump(target, deck);
                 yield return Walk(target.position, deck);
@@ -438,6 +482,51 @@ namespace RollAndStain.Tests
             if (SceneName() == "TransferWing") Check(launches - startLaunches >= 1, "Transfer launch was not observed");
             Check(jumpCount + airJumpCount > startJumps, "No jump happened in the route");
             Debug.Log($"CLEARED {SceneName()} | {jumpCount + airJumpCount - startJumps} jumps | {launches - startLaunches} ramp launches | {flow.Retries - retryBaseline} retries");
+        }
+
+        [UnityTest]
+        public IEnumerator TransferWingNeedsAirJumps()
+        {
+            yield return SceneManager.LoadSceneAsync("TransferWing");
+            Attach();
+            yield return Until(() => flow.CurrentMode == GameFlow.Mode.Running, 4f, "Route did not start");
+
+            IEnumerator StartRun(string deck, bool ball, int heading)
+            {
+                Keys();
+                yield return null;
+                var bounds = GameObject.Find(deck).GetComponent<BoxCollider>().bounds;
+                motor.Place(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z), heading, ball);
+                yield return Until(() => motor.Grounded, 1f, "Could not start on " + deck);
+                Keys(Key.W);
+            }
+
+            IEnumerator ExpectMiss(string label)
+            {
+                yield return Until(() => !motor.Grounded, 1f, "Did not leave " + label);
+                yield return Until(() => motor.Grounded || body.position.y < 0f, 2f, "Still airborne");
+                Check(!motor.Grounded, label + " was passable without the air jump");
+            }
+
+            yield return StartRun("Runway turn", true, 0);
+            yield return Until(() => motor.Grounded && Floor() == "Transfer launch", 3f, "Missed ramp");
+            yield return ExpectMiss("Ramp");
+
+            yield return StartRun("Switchback rest", true, 3);
+            var stone = GameObject.Find("Switchback stone").GetComponent<BoxCollider>();
+            yield return Until(() => body.position.x < stone.bounds.min.x + .5f, 2f, "Missed mat");
+            Keys(Key.W, Key.Space);
+            yield return ExpectMiss("West crossing");
+
+            var rest = GameObject.Find("Climb rest").GetComponent<BoxCollider>();
+            foreach (bool ball in new[] { false, true })
+            {
+                yield return StartRun("Climb rest", ball, 0);
+                yield return Until(() => body.position.z > rest.bounds.max.z - .85f, 2f, "Missed final edge");
+                Keys(Key.W, Key.Space);
+                yield return ExpectMiss("Final ledge");
+            }
+            Check(jumpCount == 3 && airJumpCount == 0, "Expected three full single jumps");
         }
 
         [UnityTest, Timeout(360000)]

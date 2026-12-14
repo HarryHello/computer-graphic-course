@@ -39,6 +39,7 @@ public static partial class LabCampaignBuilder
         Physics.SyncTransforms();
         var motor = new SerializedObject(RequiredComponent<ShapeMotor>(scene));
         float jump = Field(motor, "jumpSpeed").floatValue;
+        float ballSpeed = Field(motor, "ballSpeed").floatValue;
         BoxCollider previous = null;
         foreach (Transform point in path)
         {
@@ -46,10 +47,13 @@ public static partial class LabCampaignBuilder
             if (previous)
             {
                 var start = path.GetChild(point.GetSiblingIndex() - 1);
-                if (point.name.Contains(" | J0 | "))
-                    CheckGroundPath(start, point, floor);
-                else if (point.name.Contains(" | J1 | ") || point.name.Contains(" | J2 | "))
-                    CheckJump(start, point, previous, floor, jump, createMarkers);
+                bool ball = point.name.Contains(" | BALL | ");
+                bool once = point.name.Contains(" | J1 | ");
+                // A BALL J1 segment rolls up a ramp and spends its only input in the air.
+                if (point.name.Contains(" | J0 | ") || (ball && once))
+                    CheckGroundPath(start, point, floor, once ? jump * ShapeMotor.AirJumpScale : 0f);
+                else if (once || point.name.Contains(" | J2 | "))
+                    CheckJump(start, point, previous, floor, jump, ball ? ballSpeed : ShapeMotor.CubeAirSpeed, createMarkers);
                 else
                     throw new InvalidOperationException($"{scene.name}/{point.name}: unknown jump count.");
             }
@@ -57,7 +61,7 @@ public static partial class LabCampaignBuilder
         }
     }
 
-    static void CheckGroundPath(Transform start, Transform end, BoxCollider landing)
+    static void CheckGroundPath(Transform start, Transform end, BoxCollider landing, float airJump)
     {
         Scene scene = start.gameObject.scene;
         Vector3 from = start.position - Vector3.up * GuideHeight;
@@ -83,13 +87,16 @@ public static partial class LabCampaignBuilder
             seam = 0f;
             if (hit.collider.TryGetComponent(out LaunchRamp ramp))
             {
-                CheckLaunch(ramp, (BoxCollider)hit.collider, end, landing, travel.normalized);
+                CheckLaunch(ramp, (BoxCollider)hit.collider, end, landing, travel.normalized, airJump);
                 return;
             }
         }
+        if (airJump > 0f)
+            throw new InvalidOperationException($"{scene.name}/{end.name}: missing launch ramp.");
     }
 
-    static void CheckLaunch(LaunchRamp ramp, BoxCollider slope, Transform end, BoxCollider landing, Vector3 heading)
+    static void CheckLaunch(LaunchRamp ramp, BoxCollider slope, Transform end, BoxCollider landing, Vector3 heading,
+        float airJump)
     {
         Transform frame = ramp.transform;
         Vector3 velocity = frame.forward * LaunchRamp.BallSpeed;
@@ -99,6 +106,15 @@ public static partial class LabCampaignBuilder
         Vector3 edge = EdgePoint(landing.bounds, target, -heading);
         float gap = Vector3.Dot(edge - lip, heading);
         float reach = horizontal.magnitude * FlightTime(velocity.y, target.y - lip.y);
+        if (airJump > 0f)
+        {
+            if (gap - EdgeInset <= reach)
+                throw new InvalidOperationException($"{end.name}: ramp flight alone could reach the landing.");
+            // Require a comfortable landing when jumping at the apex, not only at maximum range.
+            float ascent = velocity.y / ShapeMotor.RiseGravity;
+            float peak = lip.y + .5f * velocity.y * ascent;
+            reach = horizontal.magnitude * (ascent + FlightTime(airJump, target.y - peak));
+        }
         Vector3 approach = lip + horizontal.normalized * gap;
         approach.y = target.y;
         if (!ramp.isActiveAndEnabled || !end.name.Contains(" | BALL | ") || velocity.y <= 0f ||
@@ -108,15 +124,17 @@ public static partial class LabCampaignBuilder
                 $"gap {gap:F2} m, maximum reach {reach:F2} m.");
     }
 
-    static float FlightTime(float vertical, float rise)
+    static float FlightTime(float vertical, float rise, float airJump = 0f)
     {
-        float peak = vertical * vertical / (2f * ShapeMotor.RiseGravity);
-        return rise > peak ? 0f : vertical / ShapeMotor.RiseGravity +
-            Mathf.Sqrt(2f * (peak - rise) / ShapeMotor.FallGravity);
+        // A second jump resets vertical speed. Equal drops before and after it maximize airtime.
+        float height = (vertical * vertical + airJump * airJump) / (2f * ShapeMotor.RiseGravity);
+        float drops = airJump > 0f ? 2f : 1f;
+        return rise > height ? 0f : (vertical + airJump) / ShapeMotor.RiseGravity +
+            Mathf.Sqrt(2f * drops * (height - rise) / ShapeMotor.FallGravity);
     }
 
     static void CheckJump(Transform start, Transform end, BoxCollider first, BoxCollider second,
-        float jump, bool createMarkers)
+        float jump, float speed, bool createMarkers)
     {
         Vector3 direction = Vector3.ProjectOnPlane(end.position - start.position, Vector3.up).normalized;
         Vector3 takeoff = EdgePoint(first.bounds, start.position, direction);
@@ -124,10 +142,10 @@ public static partial class LabCampaignBuilder
         float gap = Vector3.ProjectOnPlane(landing - takeoff, Vector3.up).magnitude;
         float rise = landing.y - takeoff.y;
         bool twice = end.name.Contains(" | J2 | ");
-        float flight = twice ? FlightTime(jump, 0f) + FlightTime(jump * ShapeMotor.AirJumpScale, rise)
-                             : FlightTime(jump, rise);
-        float limit = Mathf.Min(twice ? 5.7f : 4f, flight * ShapeMotor.CubeAirSpeed);
-        if (first == second || direction == Vector3.zero || gap <= 0f || gap > limit || rise > 1.3f)
+        float limit = speed * FlightTime(jump, rise, twice ? jump * ShapeMotor.AirJumpScale : 0f);
+        if (!end.name.Contains(" | BALL | "))
+            limit = Mathf.Min(twice ? 5.7f : 4f, limit);
+        if (first == second || direction == Vector3.zero || gap <= 0f || gap > limit)
             throw new InvalidOperationException($"{end.gameObject.scene.name}/{end.name}: invalid jump " +
                 $"of {gap:F2} m (limit {limit:F2} m), rise {rise:F2} m.");
 

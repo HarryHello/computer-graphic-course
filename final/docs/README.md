@@ -2,7 +2,7 @@
 
 本套文档面向课程小组成员编写，用于快速理解期末项目 **Roll & Stain** 的代码结构、图形学自实现模块、自动化建模与测试体系，并直接作为撰写课程报告、制作展示 PPT 与准备现场答辩的技术参考。
 
-> 基线版本：`final-project` 分支（提交 `b11039583`，Unity `6000.3.28f1` + URP `17.3.0`）。
+> 项目使用 `final-project` 分支（Unity `6000.3.28f1` + URP `17.3.0`）。
 
 ---
 
@@ -37,8 +37,8 @@
 | :--- | :--- | :--- |
 | `RollAndStain.Runtime` | [Runtime/](../Game/Assets/RollAndStain/Runtime/RollAndStain.Runtime.asmdef) | 游戏核心运行逻辑、自定义光照/阴影、UI 与视觉特效；随正式构建发布 |
 | `RollAndStain.Editor` | [Editor/](../Game/Assets/RollAndStain/Editor/RollAndStain.Editor.asmdef) | 程序化网格与材质生成、六场景重建、路线可行性校验、构建前检查；仅限 Editor |
-| `RollAndStain.EditModeTests` | [Tests/EditMode/](../Game/Assets/RollAndStain/Tests/EditMode/RollAndStain.EditModeTests.asmdef) | 场景断链/校验器变异测试与数学几何单元测试（28 个用例） |
-| `RollAndStain.PlayModeTests` | [Tests/PlayMode/](../Game/Assets/RollAndStain/Tests/PlayMode/RollAndStain.PlayModeTests.asmdef) | 真实渲染管线与输入驱动的端到端通关、暂停/Lab/阴影恢复测试（9 个用例） |
+| `RollAndStain.EditModeTests` | [Tests/EditMode/](../Game/Assets/RollAndStain/Tests/EditMode/RollAndStain.EditModeTests.asmdef) | 场景断链/校验器变异测试与数学几何单元测试（30 个用例） |
+| `RollAndStain.PlayModeTests` | [Tests/PlayMode/](../Game/Assets/RollAndStain/Tests/PlayMode/RollAndStain.PlayModeTests.asmdef) | 真实渲染管线与输入驱动的端到端通关、暂停/Lab/阴影恢复测试（10 个用例） |
 
 > 注：`Runtime/AssemblyInfo.cs` 与 `Editor/AssemblyInfo.cs` 使用 `[assembly: InternalsVisibleTo(...)]` 向测试程序集开放 `internal` 成员，避免为测试破坏对外 API 封装。
 
@@ -76,7 +76,7 @@ flowchart LR
     end
 
     SCENES --> Runtime
-    TESTS["EditMode (28) & PlayMode (9)<br/>自动化回归测试"] -.验证.-> VAL
+    TESTS["EditMode (30) & PlayMode (10)<br/>自动化回归测试"] -.验证.-> VAL
     TESTS -.端到端试玩与渲染验证.-> Runtime
 ```
 
@@ -92,7 +92,7 @@ flowchart LR
 | 1 | [FirstMarks.unity](../Game/Assets/RollAndStain/Scenes/FirstMarks.unity) | 第 1 关：方块 1m 步幅、二段跳与训练隔墙视线处理 | `GameFlow` (`0`), `ShapeMotor`, `QuarterCamera`, `PaintTrail`, `PlayroomLighting`, `LabWalls` |
 | 2 | [Slipstream.unity](../Game/Assets/RollAndStain/Scenes/Slipstream.unity) | 第 2 关：球体加速、上下坡与高速冲坡飞跃 | 同上（`stageIndex = 1`，含 `LaunchRamp`） |
 | 3 | [QuarterTurn.unity](../Game/Assets/RollAndStain/Scenes/QuarterTurn.unity) | 第 3 关：四向镜头旋转（Q/E）与双面软垫中央隔墙 | 同上（`stageIndex = 2`，含 `Switchback divider`） |
-| 4 | [TransferWing.unity](../Game/Assets/RollAndStain/Scenes/TransferWing.unity) | 第 4 关：形态切换综合路线与逐级升高平台 | 同上（`stageIndex = 3`，含 `LaunchRamp`） |
+| 4 | [TransferWing.unity](../Game/Assets/RollAndStain/Scenes/TransferWing.unity) | 第 4 关：冲坡后空中补跳、球形助跑远跳与二段跳登高 | 同上（`stageIndex = 3`，含 `LaunchRamp`） |
 | 5 | [RenderingLab.unity](../Game/Assets/RollAndStain/Scenes/RenderingLab.unity) | 课程图形学核心要求交互展示台 | `RenderingLab`, `CourseLighting` |
 
 ### 4.2 关键共享资产

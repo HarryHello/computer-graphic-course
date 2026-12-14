@@ -29,4 +29,4 @@ MonoBehaviour:
   - Id: transfer-wing
     Scene: TransferWing
     Title: Transfer Wing
-    Focus: FULL ROUTE   /   RISING PLATFORMS
+    Focus: RAMP FLIGHT   /   DOUBLE JUMPS

@@ -177,5 +177,24 @@ namespace RollAndStain.Tests
             motor.ApplyModifiedPropertiesWithoutUndo();
             Reject(ValidateFirst, "invalid jump");
         }
+
+        [Test]
+        public void TransferGapUsesTheBallSpeed()
+        {
+            Open("TransferWing");
+            var motor = new SerializedObject(Find<ShapeMotor>());
+            motor.FindProperty("ballSpeed").floatValue = 9f;
+            motor.ApplyModifiedPropertiesWithoutUndo();
+            Reject(() => LabCampaignBuilder.ValidatePlayroom(scene, campaign, 3), "invalid jump");
+        }
+
+        [Test]
+        public void TransferLandingMustBeBeyondUnassistedFlight()
+        {
+            Open("TransferWing");
+            var landing = Find<BoxCollider>(box => box.name == "Transfer landing");
+            landing.size = Vector3.Scale(landing.size, new Vector3(1f, 1f, 3f));
+            Reject(() => LabCampaignBuilder.ValidatePlayroom(scene, campaign, 3), "ramp flight alone");
+        }
     }
 }
