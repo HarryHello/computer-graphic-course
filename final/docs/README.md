@@ -28,17 +28,17 @@
 
 - **引擎与管线**：Unity `6000.3.28f1`、Universal Render Pipeline (`com.unity.render-pipelines.universal` `17.3.0`)
 - **输入与界面**：Input System (`1.20.1`)、UI Toolkit (`Flight.uxml` / `Flight.uss` + `RenderingLab.uxml` / `RenderingLab.uss`)
-- **建模与贴图**：Blender ([InkshiftLabKit.blend](../art/InkshiftLabKit.blend))、Python 程序化纹理脚本 ([generate_b1_surfaces.py](../art/generate_b1_surfaces.py))、编辑器几何生成 (`SoftPlayroomArt.cs`)
+- **建模与贴图**：Blender ([RollAndStainLabKit.blend](../art/RollAndStainLabKit.blend))、Python 程序化纹理脚本 ([generate_b1_surfaces.py](../art/generate_b1_surfaces.py))、编辑器几何生成 (`SoftPlayroomArt.cs`)
 - **测试框架**：Unity Test Framework (`1.6.0`)
 
 代码通过 4 个 `.asmdef` 明确隔离编译边界：
 
 | 程序集 | 目录 | 职责与发布属性 |
 | :--- | :--- | :--- |
-| `Inkshift.Runtime` | [Runtime/](../Game/Assets/Inkshift/Runtime/Inkshift.Runtime.asmdef) | 游戏核心运行逻辑、自定义光照/阴影、UI 与视觉特效；随正式构建发布 |
-| `Inkshift.Editor` | [Editor/](../Game/Assets/Inkshift/Editor/Inkshift.Editor.asmdef) | 程序化网格与材质生成、六场景重建、路线可行性校验、构建前检查；仅限 Editor |
-| `Inkshift.EditModeTests` | [Tests/EditMode/](../Game/Assets/Inkshift/Tests/EditMode/Inkshift.EditModeTests.asmdef) | 场景断链/校验器变异测试与数学几何单元测试（28 个用例） |
-| `Inkshift.PlayModeTests` | [Tests/PlayMode/](../Game/Assets/Inkshift/Tests/PlayMode/Inkshift.PlayModeTests.asmdef) | 真实渲染管线与输入驱动的端到端通关、暂停/Lab/阴影恢复测试（9 个用例） |
+| `RollAndStain.Runtime` | [Runtime/](../Game/Assets/RollAndStain/Runtime/RollAndStain.Runtime.asmdef) | 游戏核心运行逻辑、自定义光照/阴影、UI 与视觉特效；随正式构建发布 |
+| `RollAndStain.Editor` | [Editor/](../Game/Assets/RollAndStain/Editor/RollAndStain.Editor.asmdef) | 程序化网格与材质生成、六场景重建、路线可行性校验、构建前检查；仅限 Editor |
+| `RollAndStain.EditModeTests` | [Tests/EditMode/](../Game/Assets/RollAndStain/Tests/EditMode/RollAndStain.EditModeTests.asmdef) | 场景断链/校验器变异测试与数学几何单元测试（28 个用例） |
+| `RollAndStain.PlayModeTests` | [Tests/PlayMode/](../Game/Assets/RollAndStain/Tests/PlayMode/RollAndStain.PlayModeTests.asmdef) | 真实渲染管线与输入驱动的端到端通关、暂停/Lab/阴影恢复测试（9 个用例） |
 
 > 注：`Runtime/AssemblyInfo.cs` 与 `Editor/AssemblyInfo.cs` 使用 `[assembly: InternalsVisibleTo(...)]` 向测试程序集开放 `internal` 成员，避免为测试破坏对外 API 封装。
 
@@ -49,17 +49,17 @@
 ```mermaid
 flowchart LR
     subgraph Authoring["外部建模与纹理管线"]
-        BL["Blender<br/>InkshiftLabKit.blend"] -->|PlatformTrestle.fbx| ED_LAB
+        BL["Blender<br/>RollAndStainLabKit.blend"] -->|PlatformTrestle.fbx| ED_LAB
         PY["Python 脚本<br/>generate_b1_surfaces.py"] -->|6 张 1K PBR 贴图| ED_ART
         ATLAS["起点涂鸦图集<br/>Route doodles.png"] --> ED_ART
     end
 
-    subgraph Editor["Editor 构建与验证管线 (Inkshift.Editor)"]
+    subgraph Editor["Editor 构建与验证管线 (RollAndStain.Editor)"]
         ED_ART["SoftPlayroomArt<br/>程序化网格与材质"] --> ED_CAMP["LabCampaignBuilder<br/>Routes / Room / 主流程"]
         ED_LAB["RenderingLabBuilder<br/>展示台与线框拓扑网格"] --> SCENES
         ED_CAMP --> SCENES
         ED_CAMP --> VAL["Validation + Traversal<br/>静态支撑/跳跃/冲坡/引用检查"]
-        CHK["InkshiftBuildCheck<br/>IPreprocessBuildWithReport"] --> VAL
+        CHK["RollAndStainBuildCheck<br/>IPreprocessBuildWithReport"] --> VAL
     end
 
     subgraph Assets["场景与共享预制件"]
@@ -68,7 +68,7 @@ flowchart LR
         PREFAB --> SCENES
     end
 
-    subgraph Runtime["运行时系统 (Inkshift.Runtime)"]
+    subgraph Runtime["运行时系统 (RollAndStain.Runtime)"]
         FLOW["GameFlow / GameHud<br/>流程状态机与 UI"]
         MOTOR["ShapeMotor + QuarterCamera<br/>角色控制与四向镜头"]
         VFX["JellyVisuals + GelMelt/GelSurface<br/>PaintTrail + Liquid Ink/Paint Flow"]
@@ -88,18 +88,18 @@ flowchart LR
 
 | 序号 | 场景文件 | 作用 | 主要挂载核心组件 |
 | :---: | :--- | :--- | :--- |
-| 0 | [InkshiftTitle.unity](../Game/Assets/Inkshift/Scenes/InkshiftTitle.unity) | 主标题与选关入口、动态凝胶展台 | `GameFlow` (`stageIndex = -1`), `GameHud`, `PlayroomLighting`, `LabWalls` |
-| 1 | [FirstMarks.unity](../Game/Assets/Inkshift/Scenes/FirstMarks.unity) | 第 1 关：方块 1m 步幅、二段跳与训练隔墙视线处理 | `GameFlow` (`0`), `ShapeMotor`, `QuarterCamera`, `PaintTrail`, `PlayroomLighting`, `LabWalls` |
-| 2 | [Slipstream.unity](../Game/Assets/Inkshift/Scenes/Slipstream.unity) | 第 2 关：球体加速、上下坡与高速冲坡飞跃 | 同上（`stageIndex = 1`，含 `LaunchRamp`） |
-| 3 | [QuarterTurn.unity](../Game/Assets/Inkshift/Scenes/QuarterTurn.unity) | 第 3 关：四向镜头旋转（Q/E）与双面软垫中央隔墙 | 同上（`stageIndex = 2`，含 `Switchback divider`） |
-| 4 | [TransferWing.unity](../Game/Assets/Inkshift/Scenes/TransferWing.unity) | 第 4 关：形态切换综合路线与逐级升高平台 | 同上（`stageIndex = 3`，含 `LaunchRamp`） |
-| 5 | [RenderingLab.unity](../Game/Assets/Inkshift/Scenes/RenderingLab.unity) | 课程图形学核心要求交互展示台 | `RenderingLab`, `CourseLighting` |
+| 0 | [RollAndStainTitle.unity](../Game/Assets/RollAndStain/Scenes/RollAndStainTitle.unity) | 主标题与选关入口、动态凝胶展台 | `GameFlow` (`stageIndex = -1`), `GameHud`, `PlayroomLighting`, `LabWalls` |
+| 1 | [FirstMarks.unity](../Game/Assets/RollAndStain/Scenes/FirstMarks.unity) | 第 1 关：方块 1m 步幅、二段跳与训练隔墙视线处理 | `GameFlow` (`0`), `ShapeMotor`, `QuarterCamera`, `PaintTrail`, `PlayroomLighting`, `LabWalls` |
+| 2 | [Slipstream.unity](../Game/Assets/RollAndStain/Scenes/Slipstream.unity) | 第 2 关：球体加速、上下坡与高速冲坡飞跃 | 同上（`stageIndex = 1`，含 `LaunchRamp`） |
+| 3 | [QuarterTurn.unity](../Game/Assets/RollAndStain/Scenes/QuarterTurn.unity) | 第 3 关：四向镜头旋转（Q/E）与双面软垫中央隔墙 | 同上（`stageIndex = 2`，含 `Switchback divider`） |
+| 4 | [TransferWing.unity](../Game/Assets/RollAndStain/Scenes/TransferWing.unity) | 第 4 关：形态切换综合路线与逐级升高平台 | 同上（`stageIndex = 3`，含 `LaunchRamp`） |
+| 5 | [RenderingLab.unity](../Game/Assets/RollAndStain/Scenes/RenderingLab.unity) | 课程图形学核心要求交互展示台 | `RenderingLab`, `CourseLighting` |
 
 ### 4.2 关键共享资产
 
-- **[Campaign.asset](../Game/Assets/Inkshift/Campaign.asset)**：唯一权威的关卡顺序、场景名、稳定 `Id`、标题和选关页练习重点配置。
-- **[Player.prefab](../Game/Assets/Inkshift/Player.prefab)**：玩家物理刚体（`Rigidbody` + `SphereCollider`）、`ShapeMotor` 移动参数及 `JellyVisuals` 形变/溶解外观。
-- **[Flight Systems.prefab](../Game/Assets/Inkshift/Flight%20Systems.prefab)**：`GameFlow`、`GameHud`、`UIDocument`（[Flight.uxml](../Game/Assets/Inkshift/UI/Flight.uxml)）及 `FeedbackAudio`（9 个 `SoundCue` 音效）。
+- **[Campaign.asset](../Game/Assets/RollAndStain/Campaign.asset)**：唯一权威的关卡顺序、场景名、稳定 `Id`、标题和选关页练习重点配置。
+- **[Player.prefab](../Game/Assets/RollAndStain/Player.prefab)**：玩家物理刚体（`Rigidbody` + `SphereCollider`）、`ShapeMotor` 移动参数及 `JellyVisuals` 形变/溶解外观。
+- **[Flight Systems.prefab](../Game/Assets/RollAndStain/Flight%20Systems.prefab)**：`GameFlow`、`GameHud`、`UIDocument`（[Flight.uxml](../Game/Assets/RollAndStain/UI/Flight.uxml)）及 `FeedbackAudio`（9 个 `SoundCue` 音效）。
 
 ---
 

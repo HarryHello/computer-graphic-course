@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-B1 Soft Play Foam - tiling PBR surface generator for Inkshift.
+B1 Soft Play Foam - tiling PBR surface generator for Roll & Stain.
 
 Deterministic, procedural, numpy + Pillow only. No external assets.
 Writes six 1024x1024 tiles into the directory given as argv[1] (default: cwd):

@@ -1,0 +1,5 @@
+{
+    "name": "RollAndStain.PlayModeTests",
+    "references": ["RollAndStain.Runtime", "Unity.InputSystem"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

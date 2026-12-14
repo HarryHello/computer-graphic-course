@@ -1,0 +1,6 @@
+{
+    "name": "RollAndStain.EditModeTests",
+    "references": ["RollAndStain.Runtime", "RollAndStain.Editor"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

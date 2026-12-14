@@ -1,6 +1,0 @@
-{
-    "name": "Inkshift.Runtime",
-    "references": [
-        "Unity.InputSystem"
-    ]
-}

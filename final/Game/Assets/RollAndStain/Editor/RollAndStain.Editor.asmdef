@@ -1,0 +1,11 @@
+{
+    "name": "RollAndStain.Editor",
+    "references": [
+        "RollAndStain.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

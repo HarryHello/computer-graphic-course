@@ -1,0 +1,6 @@
+{
+    "name": "RollAndStain.Runtime",
+    "references": [
+        "Unity.InputSystem"
+    ]
+}

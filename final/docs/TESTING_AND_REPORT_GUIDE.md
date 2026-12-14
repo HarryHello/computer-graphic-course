@@ -6,14 +6,14 @@
 
 ## 1. 自动化质量保障体系
 
-### 1.1 静态路线与构建门禁（`Validation` + `Traversal` + `InkshiftBuildCheck`）
-- **预构建拦截**：[InkshiftBuildCheck.cs](../Game/Assets/Inkshift/Editor/InkshiftBuildCheck.cs) 在任意打包前自动触发 `LabCampaignBuilder.ValidateBuildScenes()`。
-- **场景与预制件检查**（[LabCampaignBuilder.Validation.cs](../Game/Assets/Inkshift/Editor/LabCampaignBuilder.Validation.cs)）：
+### 1.1 静态路线与构建门禁（`Validation` + `Traversal` + `RollAndStainBuildCheck`）
+- **预构建拦截**：[RollAndStainBuildCheck.cs](../Game/Assets/RollAndStain/Editor/RollAndStainBuildCheck.cs) 在任意打包前自动触发 `LabCampaignBuilder.ValidateBuildScenes()`。
+- **场景与预制件检查**（[LabCampaignBuilder.Validation.cs](../Game/Assets/RollAndStain/Editor/LabCampaignBuilder.Validation.cs)）：
   - 核对 `EditorBuildSettings` 中 6 个场景均启用且标题场景位于首位；
   - 核对 `Player.prefab`、`Flight Systems.prefab`、9 个音效槽位及材质、相机、灯光、颜料、出口门、`RenderingLab` 标本所有部件引用非空；
   - 核对每关起点涂鸦材质启用了 `_WALL_ART` 且图集关闭 Mipmap、采样边界合法；
   - 核对 `StageZone` 包含 1–3 号检查点（Spawn 在触发盒内且下方有支撑）、1 个 `Finish`（门前后均有支撑且卷帘碰撞有效）以及 1 个 `ServiceFloor`（非触发器且高度匹配 `-4.8m`）。
-- **物理与几何连通性检查**（[LabCampaignBuilder.Traversal.cs](../Game/Assets/Inkshift/Editor/LabCampaignBuilder.Traversal.cs)）：
+- **物理与几何连通性检查**（[LabCampaignBuilder.Traversal.cs](../Game/Assets/RollAndStain/Editor/LabCampaignBuilder.Traversal.cs)）：
   - `RequireFloor`：发射射线检测所有起点、路标、起跳/落点、复活点与门内外位置下方的碰撞高度偏差不超过 `0.045m`（并屏蔽上方遮挡与 `StageZone` 触发盒）；
   - `CheckGroundPath`：沿 `J0` 地面路线每 `0.1m` 采样一次，允许的最大板缝不超过 `ShapeMotor.ProbeRadius`（`0.38m`），相邻落差不超过 `0.14m`；
   - `CheckJump` & `CheckLaunch`：直接读取角色真实的 `jumpSpeed`、`AirJumpScale`、`CubeAirSpeed`、`RiseGravity`、`FallGravity` 与 `LaunchRamp.BallSpeed`，通过抛物线运动学公式校验每段一段跳/二段跳和冲坡飞跃是否物理可达。
@@ -23,8 +23,8 @@
 | 测试套件 | 测试文件 | 用例数 & 实测结果 | 验证内容 |
 | :--- | :--- | :--- | :--- |
 | **构建场景验证** | `LabCampaignBuilder.ValidateBuildScenes` | 6 场景 4 路线全部通过 | 命令行无图形校验全量场景与预制件 |
-| **EditMode Tests** | [SceneValidationTests.cs](../Game/Assets/Inkshift/Tests/EditMode/SceneValidationTests.cs)<br>[SurfaceTests.cs](../Game/Assets/Inkshift/Tests/EditMode/SurfaceTests.cs) | **28 / 28 通过**（0 失败） | 反向变异注入测试（故意破坏字段/悬空起点/禁用坡道/截断窄梁/篡改跳跃速度等验证校验器必报错）+ 墙体退避几何与侧面涂漆过滤单元测试 |
-| **PlayMode Tests** | [CampaignPlayTests.cs](../Game/Assets/Inkshift/Tests/PlayMode/CampaignPlayTests.cs)<br>[PlayroomTests.cs](../Game/Assets/Inkshift/Tests/PlayMode/PlayroomTests.cs) | **9 / 9 通过**（0 失败，耗时 19.3s） | **虚拟键盘端到端跑通全部 4 关**（核对检查点、双坡飞跃、卷帘物理升起过门、结算按钮与返回标题）；以及阴影丢帧恢复、隐藏隔墙静态阴影保留、卷帘门不沾侧漆/起跑墙正常沾漆、暂停/Gouraud 切换/R 重试、RenderingLab 交互、标题 4 关列表、高速落地与双形态溶解复活 |
+| **EditMode Tests** | [SceneValidationTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SceneValidationTests.cs)<br>[SurfaceTests.cs](../Game/Assets/RollAndStain/Tests/EditMode/SurfaceTests.cs) | **28 / 28 通过**（0 失败） | 反向变异注入测试（故意破坏字段/悬空起点/禁用坡道/截断窄梁/篡改跳跃速度等验证校验器必报错）+ 墙体退避几何与侧面涂漆过滤单元测试 |
+| **PlayMode Tests** | [CampaignPlayTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/CampaignPlayTests.cs)<br>[PlayroomTests.cs](../Game/Assets/RollAndStain/Tests/PlayMode/PlayroomTests.cs) | **9 / 9 通过**（0 失败，耗时 19.3s） | **虚拟键盘端到端跑通全部 4 关**（核对检查点、双坡飞跃、卷帘物理升起过门、结算按钮与返回标题）；以及阴影丢帧恢复、隐藏隔墙静态阴影保留、卷帘门不沾侧漆/起跑墙正常沾漆、暂停/Gouraud 切换/R 重试、RenderingLab 交互、标题 4 关列表、高速落地与双形态溶解复活 |
 
 #### 复现验证命令（在仓库根目录运行）
 > 执行前请关闭占用当前项目的 Unity 编辑器，并将 `UNITY_EDITOR` 设为 `/Applications/Unity/Hub/Editor/6000.3.28f1/Unity.app/Contents/MacOS/Unity`（或本地对应路径）。
@@ -78,7 +78,7 @@ mkdir -p final/build
 
 ## 4. 现场演示建议流程（3–5 分钟）
 
-1. **标题页起手（20s）**：展示 `InkshiftTitle` 透明凝胶展台与 UI，点击 **RENDERING LAB**。
+1. **标题页起手（20s）**：展示 `RollAndStainTitle` 透明凝胶展台与 UI，点击 **RENDERING LAB**。
 2. **Rendering Lab 集中验明 8 项必做（90s）**：
    - 选 **Sphere** → 切换 **Phong / Gouraud** 对比高光 → 拖动 **Light direction** 演示自实现阴影随光源转动 → 开关 **Shadows** 对比；
    - 鼠标拖拽环绕、滚轮缩放演示 **Camera** 与 **Transform**；
@@ -93,19 +93,19 @@ mkdir -p final/build
 ## 5. 老师与助教高发提问 Q&A
 
 **Q1：你们用的 Unity3D，怎么证明 Phong 光照和阴影不是引擎自带管线算的？**
-> **答**：在 `LabCampaignBuilder.Room.cs` 和 `RenderingLabBuilder.cs` 中，我们把 `RenderSettings.sun` 设为 `null`、关闭了相机的 `renderShadows`、并且把场景里所有 Unity `Light` 组件都 `enabled = false`。真正负责渲染的是自写的 `Playroom Phong.shader`、`Course Surface.shader` 和 `Slime Gel.shader`：光照计算直接调用 `InkshiftPhong.hlsl` 里的 `dot(N, L)` 和 `pow(saturate(dot(reflect(-L, N), V)), exponent)`；阴影图由 C# 的 `PlayroomLighting` / `CourseLighting` 通过 `CommandBuffer` 主动提交自定义 Pass `CourseDepth` 绘制到 `RFloat` `RenderTexture`，片元阶段再用 `InkshiftDepthPCF()` 手动投影并做 3×3 PCF 比较。
+> **答**：在 `LabCampaignBuilder.Room.cs` 和 `RenderingLabBuilder.cs` 中，我们把 `RenderSettings.sun` 设为 `null`、关闭了相机的 `renderShadows`、并且把场景里所有 Unity `Light` 组件都 `enabled = false`。真正负责渲染的是自写的 `Playroom Phong.shader`、`Course Surface.shader` 和 `Slime Gel.shader`：光照计算直接调用 `RollAndStainPhong.hlsl` 里的 `dot(N, L)` 和 `pow(saturate(dot(reflect(-L, N), V)), exponent)`；阴影图由 C# 的 `PlayroomLighting` / `CourseLighting` 通过 `CommandBuffer` 主动提交自定义 Pass `CourseDepth` 绘制到 `RFloat` `RenderTexture`，片元阶段再用 `RollAndStainDepthPCF()` 手动投影并做 3×3 PCF 比较。
 
 **Q2：你们的 Phong 高光公式用的是标准 Phong 还是 Blinn-Phong？背光面怎么处理的？**
 > **答**：是标准 Phong，使用内置反射向量 `reflect(-toLight, normal)` 与视线 `view` 点乘求幂，并且做了 `diffuse > 0.0 ? specular : 0.0` 判断，防止背面出现穿透高光。
 
 **Q3：为什么切换 Gouraud 模式时，壁灯的光斑没有像大面片顶点那样剧烈失真？**
-> **答**：这是我们专门做的处理（见 `InkshiftPlayroomLighting.hlsl` 第 41 行注释）。场景主顶灯与补光会严格按 `_PlayroomGouraud` 切换为顶点着色器求值并在片元插值，这在 Rendering Lab 的低模球和关卡角色上非常明显；而局部壁灯射程短、变化剧烈，若强行放在粗网格大墙面的顶点算，墙面三角剖分方向会拉出条带，所以保留在片元按 Z 分桶表采样。
+> **答**：这是我们专门做的处理（见 `RollAndStainPlayroomLighting.hlsl` 第 41 行注释）。场景主顶灯与补光会严格按 `_PlayroomGouraud` 切换为顶点着色器求值并在片元插值，这在 Rendering Lab 的低模球和关卡角色上非常明显；而局部壁灯射程短、变化剧烈，若强行放在粗网格大墙面的顶点算，墙面三角剖分方向会拉出条带，所以保留在片元按 Z 分桶表采样。
 
 **Q4：你们场景里有那么多壁灯，在自定义着色器里怎么避免每像素遍历所有灯光卡顿？**
 > **答**：`PlayroomLighting.UploadLamps()` 在加载时沿房间 Z 轴每 6 米划分一个格子，把所有壁灯的参数和每个格子命中的灯光索引编码进一张 `RGBAFloat` 浮点纹理 `_PlayroomLightTable`。片元着色器根据世界坐标 Z 算出所属格子索引，只需读那一行里的有效灯索引做局部循环。
 
 **Q5：阴影图为什么用两张？如果物体旋转或斜面出现“阴影粉刺（Shadow Acne）”怎么解决的？**
-> **答**：正式关卡面积大（最长达 100 多米），单张阴影图覆盖全图会导致角色阴影极度模糊。因此我们用 **2048×2048 静态阴影图** 只在加载时烘焙一次静止平台和隔墙，再用 **1024×1024 动态阴影图** 紧贴角色周围 21×17×24m 区域每帧更新（涵盖角色、溶解凝胶与升降卷帘），采样时取两张图可见度的最小值。深度比较时在 `InkshiftDepthPCF()` 中根据表面法线与光线夹角 $\cos\theta$ 插值偏移量 `lerp(nearBias, slopeBias, 1 - N·L)`，同时消除斜坡粉刺和阴影悬浮。
+> **答**：正式关卡面积大（最长达 100 多米），单张阴影图覆盖全图会导致角色阴影极度模糊。因此我们用 **2048×2048 静态阴影图** 只在加载时烘焙一次静止平台和隔墙，再用 **1024×1024 动态阴影图** 紧贴角色周围 21×17×24m 区域每帧更新（涵盖角色、溶解凝胶与升降卷帘），采样时取两张图可见度的最小值。深度比较时在 `RollAndStainDepthPCF()` 中根据表面法线与光线夹角 $\cos\theta$ 插值偏移量 `lerp(nearBias, slopeBias, 1 - N·L)`，同时消除斜坡粉刺和阴影悬浮。
 
 **Q6：Rendering Lab 的“Triangle mesh”是怎么不依赖几何着色器实现抗锯齿线框的？**
 > **答**：为了让跨平台（包括 macOS Metal）兼容，我们没有用 Geometry Shader，而是在编辑器预处理阶段（`RenderingLabBuilder.TriangleMesh()`）为线框版网格按三角形拆分顶点，向 `UV2` 写入重心坐标 `(1,0,0)`、`(0,1,0)`、`(0,0,1)`。片元阶段利用硬件偏导数 `fwidth(input.barycentric)` 配合 `smoothstep` 判断像素到三条边的屏幕空间像素距离，无论拉多远多近都能画出恒定宽度的抗锯齿边线。

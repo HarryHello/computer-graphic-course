@@ -1,6 +1,0 @@
-{
-    "name": "Inkshift.EditModeTests",
-    "references": ["Inkshift.Runtime", "Inkshift.Editor"],
-    "includePlatforms": ["Editor"],
-    "optionalUnityReferences": ["TestAssemblies"]
-}

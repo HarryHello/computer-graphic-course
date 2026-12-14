@@ -6,22 +6,22 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Inkshift/Scenes/InkshiftTitle.unity
+    path: Assets/RollAndStain/Scenes/RollAndStainTitle.unity
     guid: 31cc1c15261244922aea334f111f0b9f
   - enabled: 1
-    path: Assets/Inkshift/Scenes/FirstMarks.unity
+    path: Assets/RollAndStain/Scenes/FirstMarks.unity
     guid: 109db9e67abb54f38aa8c16bf1efa114
   - enabled: 1
-    path: Assets/Inkshift/Scenes/Slipstream.unity
+    path: Assets/RollAndStain/Scenes/Slipstream.unity
     guid: d6b7cd6371b6b4b41b2da10c57ce757d
   - enabled: 1
-    path: Assets/Inkshift/Scenes/QuarterTurn.unity
+    path: Assets/RollAndStain/Scenes/QuarterTurn.unity
     guid: 0bbd341ed47e745578d024e32c9692a6
   - enabled: 1
-    path: Assets/Inkshift/Scenes/TransferWing.unity
+    path: Assets/RollAndStain/Scenes/TransferWing.unity
     guid: 854b22e903d764fb69a31a3407be6bcd
   - enabled: 1
-    path: Assets/Inkshift/Scenes/RenderingLab.unity
+    path: Assets/RollAndStain/Scenes/RenderingLab.unity
     guid: d13bc20f59add4a83996794487ae48a3
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

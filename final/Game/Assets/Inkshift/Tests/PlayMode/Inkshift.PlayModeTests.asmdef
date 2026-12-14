@@ -1,5 +1,0 @@
-{
-    "name": "Inkshift.PlayModeTests",
-    "references": ["Inkshift.Runtime", "Unity.InputSystem"],
-    "optionalUnityReferences": ["TestAssemblies"]
-}
