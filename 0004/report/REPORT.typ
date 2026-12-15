@@ -100,4 +100,4 @@ $ alpha = min(1,max(0,2.5-d)). $
 这是一种按距离估计覆盖率的方法，能平滑笔画边缘。它没有对像素内的实际覆盖面积做积分，曲线的几何精度也仍然受采样间隔影响。
 
 #v(1fr)
-#text(size: 9pt, fill: luma(85))[实验依据为课程 Assignment 4 讲义及配套 CGAssignment4 框架。所有插图由本实验程序通过 SDL2 软件渲染器离屏生成。测试环境为 macOS、Apple Clang 21 和 SDL2 兼容库 2.32.74。]
+#text(size: 9pt, fill: luma(85))[实验依据为课程 Assignment 4 讲义及配套 CGAssignment4 框架。交互操作：左键添加控制点，按 1/2 切换 Bernstein 与 de Casteljau 算法，按 G 生成，按 A 切换反走样，按 C 清空，按 Esc 退出。所有插图由本实验程序通过 SDL2 软件渲染器离屏生成。测试环境为 macOS、Apple Clang 21 和 SDL2 兼容库 2.32.74。]
